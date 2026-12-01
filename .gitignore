@@ -1,0 +1,16 @@
+# Respaldos y exportaciones con datos reales del negocio (D-09)
+*.sql
+*.xlsx
+*.xls
+*.csv
+respaldos/
+
+# Pruebas
+tools/prueba-chrome/node_modules
+tools/prueba-chrome/perfil
+tools/prueba-chrome/descargas
+__pycache__/
+
+# Sistema
+.DS_Store
+Thumbs.db
