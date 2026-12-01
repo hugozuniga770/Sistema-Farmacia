@@ -40,15 +40,19 @@
 
         // --- MOTOR DE BASE DE DATOS ---
         const DB_NAME = 'FarmaciaSentirseBienDB';
-        const DB_VERSION = 4; 
+        const APP_VERSION = "v1.1";
+        const DB_VERSION = 4; // v1.1 no cambia la estructura: la v1.0 sigue pudiendo abrir esta base
         const STORE_NAME = 'inventory';
         const TICKETS_STORE_NAME = 'Tickets';
         const CONFIG_STORE_NAME = 'config';
         const RESTOCK_STORE_NAME = 'restock';
         const NOTIFICATIONS_STORE_NAME = 'notifications';
 
+        let dbConnection = null; // v1.1: una sola conexión reutilizada (antes se abría una por cada operación)
+
         const dbHelper = {
             open: () => {
+                if (dbConnection) return Promise.resolve(dbConnection);
                 return new Promise((resolve, reject) => {
                     const request = indexedDB.open(DB_NAME, DB_VERSION);
                     request.onupgradeneeded = (event) => {
@@ -59,8 +63,44 @@
                         if (!db.objectStoreNames.contains(RESTOCK_STORE_NAME)) db.createObjectStore(RESTOCK_STORE_NAME, { keyPath: 'id' });
                         if (!db.objectStoreNames.contains(NOTIFICATIONS_STORE_NAME)) db.createObjectStore(NOTIFICATIONS_STORE_NAME, { keyPath: 'id' });
                     };
-                    request.onsuccess = (event) => resolve(event.target.result);
+                    request.onsuccess = (event) => {
+                        const db = event.target.result;
+                        db.onversionchange = () => { db.close(); dbConnection = null; };
+                        db.onclose = () => { dbConnection = null; };
+                        dbConnection = db;
+                        resolve(db);
+                    };
                     request.onerror = (event) => reject(event.target.error);
+                });
+            },
+            // v1.1 (P-04): guarda una venta nueva sin pisar otra con el mismo ID: si ya existe, agrega -2, -3...
+            addUnique: async (storeName, item) => {
+                const db = await dbHelper.open();
+                const baseId = item.id;
+                for (let attempt = 1; attempt <= 50; attempt++) {
+                    const candidate = attempt === 1 ? baseId : `${baseId}-${attempt}`;
+                    const ok = await new Promise((resolve, reject) => {
+                        const tx = db.transaction(storeName, 'readwrite');
+                        const req = tx.objectStore(storeName).add({ ...item, id: candidate });
+                        req.onerror = (e) => { if (req.error && req.error.name === 'ConstraintError') { e.preventDefault(); resolve(false); } };
+                        tx.oncomplete = () => resolve(true);
+                        tx.onerror = () => { if (!(req.error && req.error.name === 'ConstraintError')) reject(tx.error); };
+                        tx.onabort = () => { if (!(req.error && req.error.name === 'ConstraintError')) reject(tx.error); };
+                    });
+                    if (ok) return { ...item, id: candidate };
+                }
+                throw new Error('No se pudo generar un ID de venta único');
+            },
+            // v1.1 (P-08): escribe muchos registros en una sola transacción (restaurar es mucho más rápido)
+            bulkPut: async (storeName, items) => {
+                const db = await dbHelper.open();
+                return new Promise((resolve, reject) => {
+                    const tx = db.transaction(storeName, 'readwrite');
+                    const store = tx.objectStore(storeName);
+                    for (const item of items) store.put(item);
+                    tx.oncomplete = () => resolve(items.length);
+                    tx.onerror = () => reject(tx.error);
+                    tx.onabort = () => reject(tx.error);
                 });
             },
             getAllFromStore: async (storeName) => {
@@ -145,6 +185,121 @@
         const formatHumanDate = (dateString) => {
             const [year, month, day] = dateString.split('-').map(Number);
             return new Date(year, month - 1, day).toLocaleDateString('es-BO', { day: 'numeric', month: 'long' });
+        };
+
+        // v1.1 (P-03): fecha local de Bolivia para nombres de archivo y mes por defecto (antes usaba la hora UTC)
+        const localDateStamp = () => formatDateParts(Date.now()).date;
+
+        // v1.1 (P-11): de cada producto vendido se guarda solo lo necesario
+        const slimSaleItem = (item, stockDeducted) => ({
+            id: item.id, name: item.name, qty: Number(item.qty) || 0, price: Number(item.price) || 0,
+            cost: Number(item.cost) || 0, category: item.category || 'General', stockDeducted
+        });
+
+        // v1.1 (P-02): unidades que la venta realmente descontó del stock.
+        // Ventas nuevas: stockDeducted. Ventas de la v1.0: tenían copia del stock al vender; solo se descontaba si era > 0.
+        const unitsDeductedBySale = (item) => {
+            if (typeof item.stockDeducted === 'number') return item.stockDeducted;
+            const stockAtSale = parseInt(item.stock) || 0;
+            return stockAtSale > 0 ? Math.min(stockAtSale, Number(item.qty) || 0) : 0;
+        };
+
+        // --- RESPALDO SQL (v1.1, P-09: todas las tablas) ---
+        // inventario y tickets mantienen EXACTAMENTE el formato de la v1.0, así la v1.0 también puede restaurar estos respaldos.
+        const escapeSQL = (str) => String(str ?? '').replace(/'/g, "''");
+        const sqlNumber = (n) => { const v = Number(n); return Number.isFinite(v) ? v : 0; };
+
+        const buildSQLBackup = async () => {
+            const [inv, ticks, restock, notifs, config] = await Promise.all([
+                dbHelper.getAll(STORE_NAME), dbHelper.getAll(TICKETS_STORE_NAME), dbHelper.getAll(RESTOCK_STORE_NAME),
+                dbHelper.getAll(NOTIFICATIONS_STORE_NAME), dbHelper.getAll(CONFIG_STORE_NAME)
+            ]);
+            const parts = [];
+            parts.push("-- ==========================================\n");
+            parts.push(`-- RESPALDO FARMACIA SENTIRSE BIEN\n`);
+            parts.push(`-- Generado el: ${new Date().toISOString()} (hora local ${formatDateParts(Date.now()).date} ${formatDateParts(Date.now()).time})\n`);
+            parts.push(`-- Contenido: ${inv.length} productos, ${ticks.length} ventas, ${restock.length} por comprar, ${notifs.length} avisos\n`);
+            parts.push("-- ==========================================\n\n");
+            parts.push("CREATE TABLE IF NOT EXISTS inventario (id VARCHAR(100) PRIMARY KEY, nombre VARCHAR(255), compuestos VARCHAR(255), tipo VARCHAR(100), categoria VARCHAR(100), costo DECIMAL(10,2), precio DECIMAL(10,2), stock INT);\n");
+            parts.push("CREATE TABLE IF NOT EXISTS tickets (id VARCHAR(100) PRIMARY KEY, timestamp BIGINT, fecha VARCHAR(20), mes_str VARCHAR(10), hora VARCHAR(20), total_bruto DECIMAL(10,2), ganancia_neta DECIMAL(10,2), metodo_pago VARCHAR(50), tipo_documento VARCHAR(50), estado VARCHAR(50), items JSON);\n");
+            parts.push("CREATE TABLE IF NOT EXISTS recompra (id VARCHAR(100) PRIMARY KEY, nombre VARCHAR(255), cantidad INT, fondo DECIMAL(10,2));\n");
+            parts.push("CREATE TABLE IF NOT EXISTS avisos_precio (id VARCHAR(150) PRIMARY KEY, producto_id VARCHAR(100), nombre VARCHAR(255), precio_vendido DECIMAL(10,2), timestamp BIGINT, veces INT);\n");
+            parts.push("CREATE TABLE IF NOT EXISTS configuracion (id VARCHAR(100) PRIMARY KEY, valor TEXT);\n\n");
+            for (const item of inv) {
+                parts.push(`INSERT INTO inventario VALUES ('${escapeSQL(item.id)}', '${escapeSQL(item.name)}', '${escapeSQL(item.compounds)}', '${escapeSQL(item.type)}', '${escapeSQL(item.category)}', ${sqlNumber(item.cost)}, ${sqlNumber(item.price)}, ${parseInt(item.stock) || 0});\n`);
+            }
+            parts.push("\n");
+            for (const t of ticks) {
+                parts.push(`INSERT INTO tickets VALUES ('${escapeSQL(t.id)}', ${sqlNumber(t.timestamp)}, '${escapeSQL(t.date)}', '${escapeSQL(t.monthStr)}', '${escapeSQL(t.time)}', ${sqlNumber(t.totalGross)}, ${sqlNumber(t.totalNetProfit)}, '${escapeSQL(t.paymentMethod)}', '${escapeSQL(t.docType)}', '${escapeSQL(t.estado || t.status)}', '${escapeSQL(JSON.stringify(t.items || []))}');\n`);
+            }
+            parts.push("\n");
+            for (const r of restock) {
+                parts.push(`INSERT INTO recompra VALUES ('${escapeSQL(r.id)}', '${escapeSQL(r.name)}', ${parseInt(r.qtyToBuy) || 0}, ${sqlNumber(r.accumulatedFund)});\n`);
+            }
+            for (const n of notifs) {
+                parts.push(`INSERT INTO avisos_precio VALUES ('${escapeSQL(n.id)}', '${escapeSQL(n.productId)}', '${escapeSQL(n.name)}', ${sqlNumber(n.soldPrice)}, ${sqlNumber(n.timestamp)}, ${parseInt(n.count) || 1});\n`);
+            }
+            for (const c of config) {
+                parts.push(`INSERT INTO configuracion VALUES ('${escapeSQL(c.id)}', '${escapeSQL(JSON.stringify(c.value ?? null))}');\n`);
+            }
+            return { sql: parts.join(''), counts: { inventory: inv.length, tickets: ticks.length } };
+        };
+
+        const downloadTextFile = (text, filename, type = "application/sql") => {
+            const blob = new Blob([text], { type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        };
+
+        const downloadSQLBackup = async (suffix = '') => {
+            const { sql, counts } = await buildSQLBackup();
+            const { date, time } = formatDateParts(Date.now());
+            downloadTextFile(sql, `Farmacia_Backup_SQL_${date}_${time.replace(/:/g, '')}${suffix}.sql`);
+            return counts;
+        };
+
+        // Lee un respaldo .sql (de la v1.0 o de la v1.1) SIN tocar la base. Devuelve lo encontrado y las líneas con error.
+        const SQL_VALUES_REGEX = /('(?:''|[^'])*'|[^',\s]+)(?=\s*,|\s*$)/g;
+        const parseSQLValues = (line) => {
+            const valStr = line.substring(line.indexOf('VALUES (') + 8, line.lastIndexOf(');'));
+            const vals = valStr.match(SQL_VALUES_REGEX);
+            if (!vals) throw new Error('sin valores');
+            return vals.map(s => s.startsWith("'") ? s.slice(1, -1).replace(/''/g, "'") : s);
+        };
+
+        const parseSQLBackup = (text) => {
+            const result = { inventory: [], tickets: [], restock: [], notifications: [], config: [], errors: [] };
+            const lines = text.split('\n');
+            for (let i = 0; i < lines.length; i++) {
+                const line = lines[i].replace(/\r$/, '');
+                if (!line.startsWith('INSERT INTO ')) continue;
+                try {
+                    if (line.startsWith('INSERT INTO inventario VALUES')) {
+                        const v = parseSQLValues(line);
+                        if (v.length < 8) throw new Error(`${v.length} columnas`);
+                        result.inventory.push({ id: v[0], name: v[1], compounds: v[2], type: v[3], category: v[4], cost: parseFloat(v[5]) || 0, price: parseFloat(v[6]) || 0, stock: parseInt(v[7]) || 0 });
+                    } else if (line.startsWith('INSERT INTO tickets VALUES')) {
+                        const v = parseSQLValues(line);
+                        if (v.length < 11) throw new Error(`${v.length} columnas`);
+                        result.tickets.push({ id: v[0], timestamp: parseInt(v[1]), date: v[2], monthStr: v[3], time: v[4], totalGross: parseFloat(v[5]) || 0, totalNetProfit: parseFloat(v[6]) || 0, paymentMethod: v[7], docType: v[8], status: v[9], items: JSON.parse(v[10]) });
+                    } else if (line.startsWith('INSERT INTO recompra VALUES')) {
+                        const v = parseSQLValues(line);
+                        result.restock.push({ id: v[0], name: v[1], qtyToBuy: parseInt(v[2]) || 0, accumulatedFund: parseFloat(v[3]) || 0 });
+                    } else if (line.startsWith('INSERT INTO avisos_precio VALUES')) {
+                        const v = parseSQLValues(line);
+                        result.notifications.push({ id: v[0], productId: v[1], name: v[2], soldPrice: parseFloat(v[3]) || 0, timestamp: parseInt(v[4]) || 0, count: parseInt(v[5]) || 1 });
+                    } else if (line.startsWith('INSERT INTO configuracion VALUES')) {
+                        const v = parseSQLValues(line);
+                        result.config.push({ id: v[0], value: JSON.parse(v[1]) });
+                    }
+                } catch (err) {
+                    result.errors.push({ line: i + 1, message: err.message, preview: line.slice(0, 80) });
+                }
+            }
+            return result;
         };
 
         const EditableInput = ({ value, onSave, onChangeValue, type = "text", className, placeholder }) => {
@@ -241,7 +396,7 @@
                                 <div className="bg-green-500 rounded-xl px-3 py-2 font-bold text-sm shadow-md">SB</div>
                                 <div>
                                     <h1 className="font-bold text-xl leading-none tracking-tight">Farmacia Sentirse Bien</h1>
-                                    <p className="text-sm text-slate-400 mt-1 opacity-80">ERP Financiero y SQL</p>
+                                    <p className="text-sm text-slate-400 mt-1 opacity-80">ERP Financiero y SQL · {APP_VERSION}</p>
                                 </div>
                             </div>
                             <div className="flex gap-2 overflow-x-auto scrollbar-hide">
@@ -257,7 +412,7 @@
                             {view === 'home' && <HomeScreen inventory={inventory} refreshKey={globalRefreshKey} onUpdateItem={updateSingleItem} />}
                             {view === 'pos' && <PosScreen inventory={inventory} cart={cart} setCart={setCart} client={client} setClient={setClient} onTicketSaved={triggerRefresh} />}
                             {view === 'inventory' && <InventoryScreen inventory={inventory} setInventory={setInventory} onUpdateItem={updateSingleItem} />}
-                            {view === 'history' && <HistoryScreen adminPin={adminPin} refreshKey={globalRefreshKey} />}
+                            {view === 'history' && <HistoryScreen adminPin={adminPin} refreshKey={globalRefreshKey} onDataChanged={triggerRefresh} />}
                             {view === 'system' && <SystemScreen adminPin={adminPin} setInventory={setInventory} />}
                         </div>
                     </div>
@@ -302,13 +457,22 @@
                 loadData();
             }, [refreshKey]);
 
-            const todayKey = useMemo(() => formatDateParts(Date.now()).date, []);
+            // v1.1 (P-06): "hoy" se revisa cada minuto, así cambia solo a medianoche aunque el sistema quede abierto
+            const [todayKey, setTodayKey] = useState(() => formatDateParts(Date.now()).date);
+            useEffect(() => {
+                const timer = setInterval(() => {
+                    const now = formatDateParts(Date.now()).date;
+                    setTodayKey(prev => prev === now ? prev : now);
+                }, 60000);
+                return () => clearInterval(timer);
+            }, []);
             const todayTickets = useMemo(() => tickets.filter(t => t.date === todayKey && t.status !== 'Anulada'), [tickets, todayKey]);
             const todayNetProfit = useMemo(() => todayTickets.reduce((acc, t) => acc + Number(t.totalNetProfit || 0), 0), [todayTickets]);
             const totalRestockFund = useMemo(() => restockTray.reduce((acc, item) => acc + Number(item.accumulatedFund || 0), 0), [restockTray]);
 
             const handleConfirmRestock = async (restockItem) => {
-                const invItem = inventory.find(i => i.id === restockItem.id);
+                // v1.1 (P-10): lee el producto de la base en el momento, no la copia cargada al abrir la pantalla
+                const invItem = (await dbHelper.getFromStore(STORE_NAME, restockItem.id)) || inventory.find(i => i.id === restockItem.id);
                 if (invItem) {
                     const updated = { ...invItem, stock: (parseInt(invItem.stock) || 0) + restockItem.qtyToBuy };
                     await onUpdateItem(updated); 
@@ -317,16 +481,32 @@
                 setRestockTray(prev => prev.filter(i => i.id !== restockItem.id));
             };
 
+            // v1.1 (P-12): un solo aviso por producto (agrupa también los avisos repetidos guardados por la v1.0)
+            const groupedNotifications = useMemo(() => {
+                const groups = new Map();
+                for (const n of notifications) {
+                    const key = n.productId || n.id;
+                    const g = groups.get(key);
+                    if (!g) groups.set(key, { ...n, ids: [n.id], count: Number(n.count) || 1 });
+                    else { g.ids.push(n.id); g.count += Number(n.count) || 1; }
+                }
+                return Array.from(groups.values()); // notifications ya viene ordenado del más nuevo al más viejo
+            }, [notifications]);
+
+            const deleteNotifGroup = async (group) => {
+                for (const id of group.ids) await dbHelper.deleteFromStore(NOTIFICATIONS_STORE_NAME, id);
+                setNotifications(prev => prev.filter(n => !group.ids.includes(n.id)));
+            };
+
             const handleResolveNotif = async (e) => {
                 e.preventDefault();
                 if (!resolvingNotif) return;
-                const invItem = inventory.find(i => i.id === resolvingNotif.productId);
+                const invItem = (await dbHelper.getFromStore(STORE_NAME, resolvingNotif.productId)) || inventory.find(i => i.id === resolvingNotif.productId);
                 if (invItem) {
                     const updated = { ...invItem, cost: parseFloat(newCost) || 0, price: parseFloat(newPrice) || 0 };
                     await onUpdateItem(updated);
                 }
-                await dbHelper.deleteFromStore(NOTIFICATIONS_STORE_NAME, resolvingNotif.id);
-                setNotifications(prev => prev.filter(n => n.id !== resolvingNotif.id));
+                await deleteNotifGroup(resolvingNotif);
                 setResolvingNotif(null);
             };
 
@@ -353,7 +533,7 @@
                         <div className="bg-white rounded-3xl border border-slate-200 shadow-sm flex flex-col min-h-[450px]">
                             <div className="flex border-b border-slate-100">
                                 <button onClick={()=>setActiveTab('restock')} className={`flex-1 py-4 font-bold text-lg flex justify-center items-center gap-2 transition-colors ${activeTab === 'restock' ? 'text-amber-600 border-b-4 border-amber-500 bg-amber-50/30' : 'text-slate-400 hover:bg-slate-50'}`}><i className="fas fa-cart-shopping"></i> 🛒 A Comprar ({restockTray.length})</button>
-                                <button onClick={()=>setActiveTab('notif')} className={`flex-1 py-4 font-bold text-lg flex justify-center items-center gap-2 transition-colors ${activeTab === 'notif' ? 'text-red-500 border-b-4 border-red-500 bg-red-50/30' : 'text-slate-400 hover:bg-slate-50'}`}><i className="fas fa-bell"></i> 🔔 Avisos de Precio {notifications.length > 0 && <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">{notifications.length}</span>}</button>
+                                <button onClick={()=>setActiveTab('notif')} className={`flex-1 py-4 font-bold text-lg flex justify-center items-center gap-2 transition-colors ${activeTab === 'notif' ? 'text-red-500 border-b-4 border-red-500 bg-red-50/30' : 'text-slate-400 hover:bg-slate-50'}`}><i className="fas fa-bell"></i> 🔔 Avisos de Precio {groupedNotifications.length > 0 && <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">{groupedNotifications.length}</span>}</button>
                             </div>
                             
                             <div className="flex-1 p-6 overflow-y-auto bg-slate-50 rounded-b-3xl">
@@ -377,19 +557,19 @@
                                 )}
 
                                 {activeTab === 'notif' && (
-                                    notifications.length === 0 ? <div className="h-full flex flex-col items-center justify-center text-slate-400"><i className="fas fa-shield-check text-6xl mb-4 opacity-30"></i><p className="font-bold text-lg">Precios Sincronizados</p><p className="text-sm">No hay conflictos de precio reportados.</p></div> : (
+                                    groupedNotifications.length === 0 ? <div className="h-full flex flex-col items-center justify-center text-slate-400"><i className="fas fa-shield-check text-6xl mb-4 opacity-30"></i><p className="font-bold text-lg">Precios Sincronizados</p><p className="text-sm">No hay conflictos de precio reportados.</p></div> : (
                                         <div className="space-y-3">
-                                            {notifications.map(notif => (
+                                            {groupedNotifications.map(notif => (
                                                 <div key={notif.id} className="bg-red-50/50 p-5 rounded-2xl border border-red-100 shadow-sm flex items-center justify-between">
                                                     <div className="flex items-center gap-4">
                                                         <div className="bg-red-100 text-red-500 w-10 h-10 rounded-full flex items-center justify-center"><i className="fas fa-exclamation-triangle"></i></div>
                                                         <div>
-                                                            <p className="text-sm text-slate-700">Vendiste <strong>{notif.name}</strong> a <strong className="text-slate-900">Bs {formatCurrency(notif.soldPrice)}</strong> (No estaba registrado o varió).</p>
+                                                            <p className="text-sm text-slate-700">Vendiste <strong>{notif.name}</strong> a <strong className="text-slate-900">Bs {formatCurrency(notif.soldPrice)}</strong> (No estaba registrado o varió).{notif.count > 1 && <span className="ml-2 text-xs font-bold text-red-500 bg-red-100 px-2 py-0.5 rounded-full">{notif.count} ventas</span>}</p>
                                                             <p className="text-xs text-red-400 mt-1 font-bold">Sugerencia: Actualiza su costo de compra base.</p>
                                                         </div>
                                                     </div>
                                                     <div className="flex gap-2">
-                                                        <button onClick={async()=> { await dbHelper.deleteFromStore(NOTIFICATIONS_STORE_NAME, notif.id); setNotifications(prev => prev.filter(n => n.id !== notif.id)); }} className="px-4 py-2 bg-white text-slate-400 hover:text-red-500 rounded-xl font-bold border border-slate-200 transition-colors">Ignorar</button>
+                                                        <button onClick={() => deleteNotifGroup(notif)} className="px-4 py-2 bg-white text-slate-400 hover:text-red-500 rounded-xl font-bold border border-slate-200 transition-colors">Ignorar</button>
                                                         <button onClick={()=>{setResolvingNotif(notif); setNewCost(''); setNewPrice(notif.soldPrice > 0 ? notif.soldPrice : '');}} className="px-4 py-2 bg-red-500 text-white hover:bg-red-600 rounded-xl font-bold transition-colors">Actualizar Info</button>
                                                     </div>
                                                 </div>
@@ -429,6 +609,7 @@
             const [isSavingTicket, setIsSavingTicket] = useState(false);
             const [paymentMethod, setPaymentMethod] = useState('Efectivo');
             const [docType, setDocType] = useState('Ticket');
+            const [savedTicket, setSavedTicket] = useState(null); // v1.1 (P-07): la venta guardada, para imprimir su fecha y hora
 
             const categories = useMemo(() => Array.from(new Set(inventory.map(i => i.category || 'General'))).sort(), [inventory]);
 
@@ -445,38 +626,54 @@
                 return results;
             }, [inventory, searchTerm, selectedCat]);
 
+            // v1.1 (P-05): al llegar a 0 el producto sale del carrito; nunca quedan cantidades en 0 o negativas
             const addToCart = (product, qty) => {
-                const exists = cart.find(i => i.id === product.id);
-                if (exists) setCart(cart.map(i => i.id === product.id ? { ...i, qty: i.qty + qty } : i)); else setCart([...cart, { ...product, qty }]);
+                setCart(prev => {
+                    const exists = prev.find(i => i.id === product.id);
+                    if (!exists) return qty > 0 ? [...prev, { ...product, qty }] : prev;
+                    const newQty = exists.qty + qty;
+                    if (newQty <= 0) return prev.filter(i => i.id !== product.id);
+                    return prev.map(i => i.id === product.id ? { ...i, qty: newQty } : i);
+                });
             };
 
             const total = cart.reduce((acc, i) => acc + (i.price * i.qty), 0);
+            const stockById = useMemo(() => { const m = new Map(); for (const i of inventory) m.set(i.id, parseInt(i.stock) || 0); return m; }, [inventory]);
 
             // LOGICA MODIFICADA PARA FASE 4: STOCK SEGURO Y RESTOCK
             const handleCheckout = async () => {
-                if (cart.length === 0) return alert('Agrega al menos un producto antes de cobrar.');
+                const cartItems = cart.filter(item => Number(item.qty) > 0);
+                if (cartItems.length === 0) return alert('Agrega al menos un producto antes de cobrar.');
+                if (isSavingTicket) return; // evita cobrar dos veces con doble clic
                 const timestamp = Date.now();
                 const { date, time, ticketId, monthStr } = formatDateParts(timestamp);
-                const items = cart.map(item => ({ ...item }));
-                const totalNetProfit = items.reduce((acc, item) => acc + ((Number(item.price || 0) - Number(item.cost || 0)) * Number(item.qty || 0)), 0);
-
-                const ticket = { id: ticketId, timestamp, date, monthStr, time, items, totalGross: total, totalNetProfit, status: 'Completada', paymentMethod, docType };
+                const totalGross = cartItems.reduce((acc, i) => acc + (Number(i.price || 0) * Number(i.qty || 0)), 0);
+                const totalNetProfit = cartItems.reduce((acc, item) => acc + ((Number(item.price || 0) - Number(item.cost || 0)) * Number(item.qty || 0)), 0);
 
                 setIsSavingTicket(true);
                 try {
-                    await dbHelper.saveTicket(ticket);
-                    
-                    for (const item of items) {
-                        const invItem = inventory.find(i => i.id === item.id);
-                        
-                        // 1. Descuento inteligente de Stock (No Negativos)
+                    // v1.1 (P-10): el stock se lee de la base en este momento, no de la copia cargada al abrir la pantalla
+                    const items = [];
+                    const stockUpdates = [];
+                    for (const item of cartItems) {
+                        const invItem = (await dbHelper.getFromStore(STORE_NAME, item.id)) || null;
+                        let deducted = 0;
                         if (invItem) {
-                            let currentStock = parseInt(invItem.stock) || 0;
-                            if (currentStock > 0) {
-                                currentStock = Math.max(0, currentStock - item.qty);
-                                await dbHelper.saveToStore(STORE_NAME, { ...invItem, stock: currentStock });
+                            const currentStock = parseInt(invItem.stock) || 0;
+                            if (currentStock > 0) { // D-11: el stock nunca queda negativo
+                                deducted = Math.min(currentStock, item.qty);
+                                stockUpdates.push({ ...invItem, stock: currentStock - deducted });
                             }
                         }
+                        items.push({ slim: slimSaleItem(item, deducted), invItem }); // v1.1 (P-11)
+                    }
+
+                    // v1.1 (P-04): ID único aunque haya dos ventas en el mismo segundo
+                    const ticket = await dbHelper.addUnique(TICKETS_STORE_NAME, { id: ticketId, timestamp, date, monthStr, time, items: items.map(x => x.slim), totalGross, totalNetProfit, status: 'Completada', paymentMethod, docType });
+
+                    for (const updated of stockUpdates) await dbHelper.saveToStore(STORE_NAME, updated);
+
+                    for (const { slim: item, invItem } of items) {
 
                         // 2. Fondo de Re-compra (Siempre se envía, aunque el stock sea 0)
                         const addedCost = (Number(item.cost) || 0) * item.qty;
@@ -489,13 +686,16 @@
                             await dbHelper.saveToStore(RESTOCK_STORE_NAME, { id: item.id, name: item.name, qtyToBuy: item.qty, accumulatedFund: addedCost });
                         }
 
-                        // 3. Cazador de Precios
-                        if (invItem && (invItem.price === 0 || Number(item.price) !== Number(invItem.price))) {
-                            await dbHelper.saveToStore(NOTIFICATIONS_STORE_NAME, { id: `N-${timestamp}-${item.id}`, productId: item.id, name: item.name, soldPrice: Number(item.price), timestamp });
+                        // 3. Cazador de Precios — v1.1 (P-12): un solo aviso por producto, con el último precio y cuántas veces pasó
+                        if (invItem && (Number(invItem.price) === 0 || Number(item.price) !== Number(invItem.price))) {
+                            const notifId = `N-${item.id}`;
+                            const previous = await dbHelper.getFromStore(NOTIFICATIONS_STORE_NAME, notifId);
+                            await dbHelper.saveToStore(NOTIFICATIONS_STORE_NAME, { id: notifId, productId: item.id, name: item.name, soldPrice: Number(item.price), timestamp, count: (Number(previous?.count) || 0) + 1 });
                         }
                     }
 
-                    setCurrentTicketId(ticketId);
+                    setSavedTicket(ticket);
+                    setCurrentTicketId(ticket.id);
                     setShowTicket(true);
                     onTicketSaved?.(); 
                 } 
@@ -551,7 +751,7 @@
                                         <span className="font-bold text-lg w-8 text-center">{item.qty}</span>
                                         <button onClick={()=>addToCart(item, -1)} className="w-8 h-8 flex items-center justify-center text-red-400 bg-red-50 rounded-lg"><i className="fas fa-minus text-xs"></i></button>
                                     </div>
-                                    <div className="flex-1 min-w-0"><div className="text-base font-bold text-slate-800">{item.name}</div></div>
+                                    <div className="flex-1 min-w-0"><div className="text-base font-bold text-slate-800">{item.name}</div>{(() => { const st = stockById.get(item.id) ?? 0; return st > 0 && item.qty > st ? <div className="text-xs font-bold text-red-500 mt-1"><i className="fas fa-triangle-exclamation"></i> Solo hay {st} en stock</div> : null; })()}</div>
                                     <div className="flex flex-col items-end gap-1">
                                         <div className="flex items-center gap-1"><span className="text-xs text-slate-400 font-bold">Bs</span><input type="number" className="w-20 text-right border-2 border-slate-200 rounded-lg px-2 py-1 font-bold text-slate-700 focus:border-blue-500 outline-none text-lg bg-transparent" value={item.price} onChange={e=>setCart(cart.map(i => i.id === item.id ? { ...i, price: parseFloat(e.target.value) || 0 } : i))} step="0.5" /></div>
                                         <div className="text-xs text-slate-400 font-medium">Sub: <strong>{(item.price * item.qty).toFixed(2)}</strong></div>
@@ -586,7 +786,7 @@
                     <div className={`bg-slate-200 flex flex-col items-center justify-center p-8 transition-all duration-300 ${showTicket ? 'w-full' : 'hidden md:flex md:w-3/12'}`}>
                         {showTicket && (
                             <div className="w-full max-w-md flex justify-between mb-6 no-print">
-                                <button onClick={()=>{setShowTicket(false); setCart([]);}} className="bg-white text-slate-700 px-6 py-3 rounded-xl font-bold hover:bg-slate-50 shadow-sm border"><i className="fas fa-arrow-left"></i> Volver</button>
+                                <button onClick={()=>{setShowTicket(false); setCart([]); setSavedTicket(null);}} className="bg-white text-slate-700 px-6 py-3 rounded-xl font-bold hover:bg-slate-50 shadow-sm border"><i className="fas fa-arrow-left"></i> Volver</button>
                                 <button onClick={()=>window.print()} className="bg-teal-600 text-white px-8 py-3 rounded-xl font-bold hover:bg-teal-700 shadow-lg animate-pulse"><i className="fas fa-print"></i> IMPRIMIR</button>
                             </div>
                         )}
@@ -600,7 +800,7 @@
                             </div>
                             <div className="border-t border-dashed border-gray-300 my-3"></div>
                             <div className="text-[10px] space-y-1.5 px-1">
-                                <div className="flex justify-between text-gray-600"><span>{new Date().toLocaleDateString('es-BO')}</span><span>{new Date().toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit'})}</span></div>
+                                <div className="flex justify-between text-gray-600"><span>{new Date(showTicket && savedTicket ? savedTicket.timestamp : Date.now()).toLocaleDateString('es-BO')}</span><span>{new Date(showTicket && savedTicket ? savedTicket.timestamp : Date.now()).toLocaleTimeString('es-BO', {hour:'2-digit', minute:'2-digit'})}</span></div>
                                 <div className="font-medium text-gray-800">Cli: <span className="font-normal text-gray-600">{client.name.substring(0,25)}</span></div>
                                 {docType === 'Ticket' && <div className="font-medium text-gray-800">NIT: <span className="font-normal text-gray-600">{client.nit}</span></div>}
                                 <div className="font-medium text-gray-800">Pago: <span className="font-normal text-gray-600">{paymentMethod}</span></div>
@@ -623,16 +823,18 @@
         }
 
         // --- REPORTES Y EXCEL AVANZADO ---
-        function HistoryScreen({ adminPin, refreshKey }) {
+        function HistoryScreen({ adminPin, refreshKey, onDataChanged }) {
             const [tickets, setTickets] = useState([]);
             const [isLoadingHistory, setIsLoadingHistory] = useState(true);
-            const currentMonthDefault = new Date().toISOString().slice(0, 7); 
+            const currentMonthDefault = formatDateParts(Date.now()).monthStr; // v1.1 (P-03): mes de Bolivia, no UTC
             const [filterMonth, setFilterMonth] = useState(currentMonthDefault);
             const [openedDay, setOpenedDay] = useState('');
             const [selectedTicket, setSelectedTicket] = useState(null);
             
             const [showAnnulPinModal, setShowAnnulPinModal] = useState(false);
             const [annulPinInput, setAnnulPinInput] = useState('');
+            const [annulError, setAnnulError] = useState('');
+            const [isAnnulling, setIsAnnulling] = useState(false);
             const [showExportOptions, setShowExportOptions] = useState(false);
 
             useEffect(() => {
@@ -706,16 +908,41 @@
                 XLSX.writeFile(workbook, `Reporte_Farmacia_${withDetails ? 'Detallado' : 'Simple'}_${filterMonth || 'Total'}.xlsx`);
             };
 
+            // v1.1 (P-01): el PIN se verifica. (P-02): anular devuelve el stock que la venta descontó y descuenta "A Comprar".
             const handleAnnulTicket = async (e) => {
                 e.preventDefault();
-                if (!selectedTicket) return;
+                if (!selectedTicket || isAnnulling) return;
+                if (annulPinInput !== adminPin) { setAnnulError('PIN incorrecto.'); setAnnulPinInput(''); return; }
+                setIsAnnulling(true);
                 try {
-                    const updatedTicket = { ...selectedTicket, status: 'Anulada' };
+                    const current = (await dbHelper.getFromStore(TICKETS_STORE_NAME, selectedTicket.id)) || selectedTicket;
+                    if (current.status === 'Anulada') { setSelectedTicket(current); setShowAnnulPinModal(false); return; }
+                    let restoredUnits = 0;
+                    for (const item of current.items || []) {
+                        const qty = Number(item.qty) || 0;
+                        if (qty <= 0) continue;
+                        const toRestore = unitsDeductedBySale(item);
+                        if (toRestore > 0) {
+                            const invItem = await dbHelper.getFromStore(STORE_NAME, item.id);
+                            if (invItem) { await dbHelper.saveToStore(STORE_NAME, { ...invItem, stock: (parseInt(invItem.stock) || 0) + toRestore }); restoredUnits += toRestore; }
+                        }
+                        const restock = await dbHelper.getFromStore(RESTOCK_STORE_NAME, item.id);
+                        if (restock) {
+                            const newQty = (Number(restock.qtyToBuy) || 0) - qty;
+                            const newFund = Math.max(0, (Number(restock.accumulatedFund) || 0) - (Number(item.cost) || 0) * qty);
+                            if (newQty <= 0) await dbHelper.deleteFromStore(RESTOCK_STORE_NAME, item.id);
+                            else await dbHelper.saveToStore(RESTOCK_STORE_NAME, { ...restock, qtyToBuy: newQty, accumulatedFund: Number(newFund.toFixed(2)) });
+                        }
+                    }
+                    const updatedTicket = { ...current, status: 'Anulada', annulledAt: Date.now(), restoredUnits };
                     await dbHelper.saveTicket(updatedTicket);
                     setTickets(prev => prev.map(t => t.id === updatedTicket.id ? updatedTicket : t));
                     setSelectedTicket(updatedTicket);
                     setShowAnnulPinModal(false);
-                } catch (error) {}
+                    onDataChanged?.();
+                } catch (error) {
+                    setAnnulError('No se pudo anular. Intenta de nuevo.');
+                } finally { setIsAnnulling(false); }
             };
 
             return (
@@ -854,13 +1081,13 @@
                                         <div><div className="text-sm font-bold uppercase tracking-wider text-slate-400">Estado</div><div className={`mt-2 inline-flex px-3 py-1 rounded-full text-sm font-bold ${selectedTicket.status === 'Anulada' ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>{selectedTicket.status}</div></div>
                                         <div className="text-right"><div className="text-sm font-bold uppercase tracking-wider text-slate-400">Total Cobrado</div><div className="mt-2 text-3xl font-extrabold text-slate-800">Bs {formatCurrency(selectedTicket.totalGross)}</div></div>
                                     </div>
-                                    <button onClick={() => { setAnnulPinInput(''); setShowAnnulPinModal(true); }} disabled={selectedTicket.status === 'Anulada'} className="w-full bg-red-600 text-white py-4 rounded-2xl font-bold hover:bg-red-700 transition-colors disabled:opacity-50"><i className="fas fa-rotate-left mr-2"></i> Anular Venta</button>
+                                    <button onClick={() => { setAnnulPinInput(''); setAnnulError(''); setShowAnnulPinModal(true); }} disabled={selectedTicket.status === 'Anulada'} className="w-full bg-red-600 text-white py-4 rounded-2xl font-bold hover:bg-red-700 transition-colors disabled:opacity-50"><i className="fas fa-rotate-left mr-2"></i> Anular Venta</button>
                                 </div>
                             </div>
                         </div>
                     )}
 
-                    {showAnnulPinModal && <AdminPinActionModal title="Anular Venta" message={`Ingresa el PIN para anular el ticket.`} pinValue={annulPinInput} onPinChange={setAnnulPinInput} onSubmit={handleAnnulTicket} onClose={() => setShowAnnulPinModal(false)} isProcessing={false} />}
+                    {showAnnulPinModal && <AdminPinActionModal title="Anular Venta" message={`Ingresa el PIN para anular el ticket. El stock vuelve al inventario.`} pinValue={annulPinInput} onPinChange={(v) => { setAnnulPinInput(v); setAnnulError(''); }} onSubmit={handleAnnulTicket} onClose={() => setShowAnnulPinModal(false)} isProcessing={isAnnulling} errorMessage={annulError} />}
                 </div>
             );
         }
@@ -915,7 +1142,7 @@
                 const ws = XLSX.utils.json_to_sheet(data);
                 const wb = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(wb, ws, "Inventario");
-                XLSX.writeFile(wb, `Inventario_Farmacia_${new Date().toISOString().slice(0, 10)}.xlsx`);
+                XLSX.writeFile(wb, `Inventario_Farmacia_${localDateStamp()}.xlsx`);
             };
 
             return (
@@ -993,126 +1220,108 @@
             const [isExporting, setIsExporting] = useState(false);
             const [isImporting, setIsImporting] = useState(false);
             const [importProgress, setImportProgress] = useState('');
+            const [importPreview, setImportPreview] = useState(null); // v1.1 (P-08): lo que trae el archivo, antes de tocar la base
+            const [importPin, setImportPin] = useState('');
+            const [importError, setImportError] = useState('');
             const fileInputRef = useRef(null);
 
             // ZONA DE PELIGRO
             const [showDangerZone, setShowDangerZone] = useState(false);
             const [showPinModal, setShowPinModal] = useState(false);
             const [pinInput, setPinInput] = useState('');
+            const [deleteError, setDeleteError] = useState('');
+            const [isDeleting, setIsDeleting] = useState(false);
 
             const generateSQLExport = async () => {
                 setIsExporting(true);
-                try {
-                    const inv = await dbHelper.getAll(STORE_NAME);
-                    const ticks = await dbHelper.getAll(TICKETS_STORE_NAME);
-                    
-                    let sql = "-- ==========================================\n";
-                    sql += `-- RESPALDO FARMACIA SENTIRSE BIEN\n`;
-                    sql += `-- Generado el: ${new Date().toISOString()}\n`;
-                    sql += "-- ==========================================\n\n";
-                    
-                    sql += "CREATE TABLE IF NOT EXISTS inventario (id VARCHAR(100) PRIMARY KEY, nombre VARCHAR(255), compuestos VARCHAR(255), tipo VARCHAR(100), categoria VARCHAR(100), costo DECIMAL(10,2), precio DECIMAL(10,2), stock INT);\n";
-                    sql += "CREATE TABLE IF NOT EXISTS tickets (id VARCHAR(100) PRIMARY KEY, timestamp BIGINT, fecha VARCHAR(20), mes_str VARCHAR(10), hora VARCHAR(20), total_bruto DECIMAL(10,2), ganancia_neta DECIMAL(10,2), metodo_pago VARCHAR(50), tipo_documento VARCHAR(50), estado VARCHAR(50), items JSON);\n\n";
-
-                    const escapeSQL = (str) => String(str || '').replace(/'/g, "''");
-
-                    // Chunks de Inventario
-                    for (const item of inv) {
-                        sql += `INSERT INTO inventario VALUES ('${escapeSQL(item.id)}', '${escapeSQL(item.name)}', '${escapeSQL(item.compounds)}', '${escapeSQL(item.type)}', '${escapeSQL(item.category)}', ${item.cost||0}, ${item.price||0}, ${item.stock||0});\n`;
-                    }
-                    sql += "\n";
-
-                    // Chunks de Tickets
-                    for (const t of ticks) {
-                        const itemsJson = escapeSQL(JSON.stringify(t.items));
-                        sql += `INSERT INTO tickets VALUES ('${escapeSQL(t.id)}', ${t.timestamp}, '${escapeSQL(t.date)}', '${escapeSQL(t.monthStr)}', '${escapeSQL(t.time)}', ${t.totalGross||0}, ${t.totalNetProfit||0}, '${escapeSQL(t.paymentMethod)}', '${escapeSQL(t.docType)}', '${escapeSQL(t.estado||t.status)}', '${itemsJson}');\n`;
-                    }
-
-                    const blob = new Blob([sql], { type: "application/sql" });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `Farmacia_Backup_SQL_${new Date().toISOString().slice(0, 10)}.sql`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-                } catch (e) {
-                    alert('Error generando SQL.');
-                } finally { setIsExporting(false); }
+                try { await downloadSQLBackup(); }
+                catch (e) { alert('Error generando SQL.'); }
+                finally { setIsExporting(false); }
             };
 
-            const handleFileImport = async (e) => {
+            // v1.1 (P-08): primero se lee y se valida TODO el archivo; la base no se toca hasta confirmar
+            const handleFileSelected = async (e) => {
                 const file = e.target.files[0];
+                e.target.value = ''; // permite elegir el mismo archivo otra vez
                 if (!file) return;
                 setIsImporting(true);
-                setImportProgress('Leyendo archivo (esto puede tomar un minuto si es muy grande)...');
-
-                const text = await file.text();
-                const lines = text.split('\n');
-                const totalLines = lines.length;
-                
-                let invCount = 0;
-                let tickCount = 0;
-
-                // Lector por lotes para no colgar el navegador
-                const processChunk = async (startIndex) => {
-                    const endIndex = Math.min(startIndex + 1500, totalLines);
-                    for (let i = startIndex; i < endIndex; i++) {
-                        const line = lines[i];
-                        if (line.startsWith('INSERT INTO inventario VALUES')) {
-                            try {
-                                const valStr = line.substring(line.indexOf('VALUES (') + 8, line.lastIndexOf(');'));
-                                // Regex infalible para extraer comillas SQL simples
-                                const vals = valStr.match(/('(?:''|[^'])*'|[^',\s]+)(?=\s*,|\s*$)/g).map(s => s.startsWith("'") ? s.slice(1, -1).replace(/''/g, "'") : s);
-                                await dbHelper.saveToStore(STORE_NAME, {
-                                    id: vals[0], name: vals[1], compounds: vals[2], type: vals[3], category: vals[4],
-                                    cost: parseFloat(vals[5])||0, price: parseFloat(vals[6])||0, stock: parseInt(vals[7])||0
-                                });
-                                invCount++;
-                            } catch(err) {}
-                        }
-                        if (line.startsWith('INSERT INTO tickets VALUES')) {
-                            try {
-                                const valStr = line.substring(line.indexOf('VALUES (') + 8, line.lastIndexOf(');'));
-                                const vals = valStr.match(/('(?:''|[^'])*'|[^',\s]+)(?=\s*,|\s*$)/g).map(s => s.startsWith("'") ? s.slice(1, -1).replace(/''/g, "'") : s);
-                                await dbHelper.saveToStore(TICKETS_STORE_NAME, {
-                                    id: vals[0], timestamp: parseInt(vals[1]), date: vals[2], monthStr: vals[3], time: vals[4],
-                                    totalGross: parseFloat(vals[5])||0, totalNetProfit: parseFloat(vals[6])||0,
-                                    paymentMethod: vals[7], docType: vals[8], status: vals[9],
-                                    items: JSON.parse(vals[10])
-                                });
-                                tickCount++;
-                            } catch(err) {}
-                        }
+                setImportProgress('Leyendo y revisando el archivo...');
+                try {
+                    const text = await file.text();
+                    await new Promise(r => setTimeout(r, 30)); // deja dibujar el mensaje
+                    const parsed = parseSQLBackup(text);
+                    if (parsed.inventory.length === 0 && parsed.tickets.length === 0) {
+                        setIsImporting(false);
+                        alert(`El archivo "${file.name}" no tiene productos ni ventas de este sistema.${parsed.errors.length ? ` (${parsed.errors.length} líneas con error)` : ''}\nNo se cambió nada.`);
+                        return;
                     }
-
-                    if (endIndex < totalLines) {
-                        setImportProgress(`Cargando a DB Local... Inventario: ${invCount} | Tickets: ${tickCount}`);
-                        setTimeout(() => processChunk(endIndex), 20); // 20ms de respiro al navegador
-                    } else {
-                        setImportProgress(`¡Importación Completa! (Inventario: ${invCount} | Tickets: ${tickCount})`);
-                        setTimeout(() => {
-                            setIsImporting(false);
-                            window.location.reload();
-                        }, 3000);
-                    }
-                };
-
-                // Limpiamos base de datos antes de inyectar todo de nuevo
-                await dbHelper.clearStore(STORE_NAME);
-                await dbHelper.clearStore(TICKETS_STORE_NAME);
-                processChunk(0);
+                    setImportPin(''); setImportError('');
+                    setImportPreview({ fileName: file.name, ...parsed });
+                } catch (err) {
+                    alert('No se pudo leer el archivo. No se cambió nada.');
+                } finally { setIsImporting(false); setImportProgress(''); }
             };
 
+            const runImport = async (e) => {
+                e.preventDefault();
+                if (!importPreview) return;
+                if (importPin !== adminPin) { setImportError('PIN incorrecto.'); setImportPin(''); return; }
+                const data = importPreview;
+                setImportPreview(null);
+                setIsImporting(true);
+                try {
+                    // Respaldo automático de lo que hay ahora, por si el archivo no era el correcto
+                    setImportProgress('Descargando respaldo de seguridad de los datos actuales...');
+                    await downloadSQLBackup('_antes_de_restaurar');
+
+                    const writeInChunks = async (storeName, items, label) => {
+                        const CHUNK = 5000;
+                        for (let i = 0; i < items.length; i += CHUNK) {
+                            await dbHelper.bulkPut(storeName, items.slice(i, i + CHUNK));
+                            setImportProgress(`Cargando ${label}: ${Math.min(i + CHUNK, items.length)} de ${items.length}`);
+                            await new Promise(r => setTimeout(r, 10)); // respiro al navegador
+                        }
+                    };
+
+                    await dbHelper.clearStore(STORE_NAME);
+                    await dbHelper.clearStore(TICKETS_STORE_NAME);
+                    await writeInChunks(STORE_NAME, data.inventory, 'inventario');
+                    await writeInChunks(TICKETS_STORE_NAME, data.tickets, 'ventas');
+                    // Respaldos de la v1.1 traen también "A Comprar", avisos y configuración. Los de la v1.0 no: esas tablas se dejan como están.
+                    if (data.restock.length) { await dbHelper.clearStore(RESTOCK_STORE_NAME); await writeInChunks(RESTOCK_STORE_NAME, data.restock, 'por comprar'); }
+                    if (data.notifications.length) { await dbHelper.clearStore(NOTIFICATIONS_STORE_NAME); await writeInChunks(NOTIFICATIONS_STORE_NAME, data.notifications, 'avisos'); }
+                    for (const c of data.config) {
+                        if (c.id === 'admin_pin' && !/^\d{4}$/.test(String(c.value || ''))) continue;
+                        await dbHelper.saveConfig(c);
+                    }
+
+                    const errorsText = data.errors.length ? ` · ${data.errors.length} líneas con error no se cargaron` : '';
+                    setImportProgress(`¡Importación Completa! (Inventario: ${data.inventory.length} | Tickets: ${data.tickets.length}${errorsText})`);
+                    setTimeout(() => { setIsImporting(false); window.location.reload(); }, 3000);
+                } catch (err) {
+                    setIsImporting(false);
+                    setImportProgress('');
+                    alert('Error al restaurar. Tus datos anteriores están en el respaldo de seguridad que se descargó ("_antes_de_restaurar"): súbelo para volver atrás.');
+                }
+            };
+
+            // v1.1 (P-01): el PIN se verifica; antes de borrar se descarga un respaldo automático
             const handleProtectedDeleteSubmit = async (e) => {
                 e.preventDefault();
-                await dbHelper.clearStore(STORE_NAME);
-                await dbHelper.clearStore(TICKETS_STORE_NAME);
-                setInventory([]);
-                setShowPinModal(false);
-                alert('BASE DE DATOS ELIMINADA.');
-                window.location.reload();
+                if (isDeleting) return;
+                if (pinInput !== adminPin) { setDeleteError('PIN incorrecto.'); setPinInput(''); return; }
+                setIsDeleting(true);
+                try {
+                    await downloadSQLBackup('_antes_de_borrar');
+                    await dbHelper.clearStore(STORE_NAME);
+                    await dbHelper.clearStore(TICKETS_STORE_NAME);
+                    setInventory([]);
+                    setShowPinModal(false);
+                    alert('BASE DE DATOS ELIMINADA. Se descargó un respaldo de lo que había ("_antes_de_borrar").');
+                    window.location.reload();
+                } catch (err) {
+                    setDeleteError('No se pudo completar. No se borró nada.');
+                } finally { setIsDeleting(false); }
             };
 
             return (
@@ -1123,7 +1332,7 @@
                     <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm flex items-center justify-between">
                         <div>
                             <h3 className="text-xl font-bold text-slate-800"><i className="fas fa-file-export text-indigo-500 mr-2"></i> Exportar a SQL (Backup Seguro)</h3>
-                            <p className="text-sm text-slate-500 mt-1 max-w-md">Crea un archivo .sql con comandos "INSERT" para subir tus 200,000 datos directamente a MySQL, MariaDB o PostgreSQL.</p>
+                            <p className="text-sm text-slate-500 mt-1 max-w-md">Crea un archivo .sql con todo: inventario, ventas, lista "A Comprar", avisos de precio y configuración. Se puede subir a MySQL, MariaDB o PostgreSQL.</p>
                         </div>
                         <button onClick={generateSQLExport} disabled={isExporting || isImporting} className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-bold shadow-md hover:bg-indigo-700 disabled:opacity-50 transition-colors">
                             {isExporting ? 'Generando...' : 'Descargar Archivo .SQL'}
@@ -1135,9 +1344,9 @@
                         <div className="flex items-center justify-between mb-6">
                             <div>
                                 <h3 className="text-xl font-bold text-slate-800"><i className="fas fa-file-import text-blue-500 mr-2"></i> Importar desde Archivo SQL</h3>
-                                <p className="text-sm text-slate-500 mt-1 max-w-md">Restaura un backup de la farmacia leyendo el código .sql generado por este mismo sistema. Carga inteligente por lotes sin trabar el navegador.</p>
+                                <p className="text-sm text-slate-500 mt-1 max-w-md">Restaura un respaldo .sql de este sistema (también los de versiones anteriores). Primero revisa el archivo y te muestra qué trae; antes de reemplazar, descarga un respaldo de lo que hay ahora.</p>
                             </div>
-                            <input type="file" accept=".sql" ref={fileInputRef} className="hidden" onChange={handleFileImport} />
+                            <input type="file" accept=".sql" ref={fileInputRef} className="hidden" onChange={handleFileSelected} />
                             <button onClick={()=>fileInputRef.current.click()} disabled={isExporting || isImporting} className="bg-blue-600 text-white px-8 py-4 rounded-2xl font-bold shadow-md hover:bg-blue-700 disabled:opacity-50 transition-colors">
                                 Subir Archivo
                             </button>
@@ -1158,16 +1367,51 @@
                         </div>
                         {showDangerZone && (
                             <div className="mt-6 pt-6 border-t border-red-200 flex items-center justify-between animate-fade-in">
-                                <span className="font-bold text-red-700">Esta acción no se puede deshacer.</span>
-                                <button onClick={()=>{ setPinInput(''); setShowPinModal(true); }} className="bg-red-600 text-white px-6 py-3 rounded-xl font-bold shadow-md hover:bg-red-700">DESTRUIR BASE DE DATOS</button>
+                                <span className="font-bold text-red-700">Esta acción no se puede deshacer. Antes se descarga un respaldo automático.</span>
+                                <button onClick={()=>{ setPinInput(''); setDeleteError(''); setShowPinModal(true); }} className="bg-red-600 text-white px-6 py-3 rounded-xl font-bold shadow-md hover:bg-red-700">DESTRUIR BASE DE DATOS</button>
                             </div>
                         )}
                     </div>
 
-                    {showPinModal && <AdminPinActionModal title="Destrucción Total" message="Estás a punto de formatear TODO el sistema." pinValue={pinInput} onPinChange={setPinInput} onSubmit={handleProtectedDeleteSubmit} onClose={() => setShowPinModal(false)} isProcessing={false} requireDangerWord={true} />}
+                    {importPreview && (
+                        <div className="fixed inset-0 z-[999] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
+                            <form onSubmit={runImport} className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden">
+                                <div className="bg-blue-700 text-white p-6">
+                                    <h2 className="text-2xl font-bold">Restaurar respaldo</h2>
+                                    <p className="text-sm text-blue-100 mt-1 break-all">{importPreview.fileName}</p>
+                                </div>
+                                <div className="p-6 space-y-4">
+                                    <div className="grid grid-cols-2 gap-3 text-sm">
+                                        <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-400 font-bold text-xs uppercase">Productos</div><div className="text-2xl font-extrabold text-slate-800">{importPreview.inventory.length.toLocaleString('es-BO')}</div></div>
+                                        <div className="bg-slate-50 rounded-xl p-3"><div className="text-slate-400 font-bold text-xs uppercase">Ventas</div><div className="text-2xl font-extrabold text-slate-800">{importPreview.tickets.length.toLocaleString('es-BO')}</div></div>
+                                        {(importPreview.restock.length > 0 || importPreview.notifications.length > 0) && <div className="bg-slate-50 rounded-xl p-3 col-span-2 text-slate-600">También trae {importPreview.restock.length} por comprar y {importPreview.notifications.length} {importPreview.notifications.length === 1 ? 'aviso' : 'avisos'} de precio.</div>}
+                                    </div>
+                                    {importPreview.errors.length > 0 && (
+                                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm text-amber-800">
+                                            <strong>{importPreview.errors.length} líneas con error</strong> no se van a cargar (primera: línea {importPreview.errors[0].line}).
+                                        </div>
+                                    )}
+                                    <p className="text-sm text-slate-600"><strong>Esto reemplaza el inventario y las ventas actuales.</strong> Antes se descarga un respaldo de lo que hay ahora.</p>
+                                    <div>
+                                        <label className="block text-sm font-bold text-slate-600 mb-2">PIN de Administrador</label>
+                                        <input type="password" inputMode="numeric" autoFocus maxLength={4} className="w-full border-2 border-slate-200 rounded-2xl px-4 py-3 text-center text-2xl tracking-[0.5em] font-bold outline-none focus:border-blue-500" placeholder="0000" value={importPin} onChange={(e) => { setImportPin(e.target.value.replace(/\D/g, '').slice(0, 4)); setImportError(''); }} />
+                                        {importError && <p className="text-sm text-red-500 mt-2 font-bold text-center">{importError}</p>}
+                                    </div>
+                                    <div className="flex gap-3 justify-end pt-2">
+                                        <button type="button" onClick={() => setImportPreview(null)} className="px-5 py-3 rounded-2xl font-bold text-slate-600 bg-slate-100 hover:bg-slate-200">Cancelar</button>
+                                        <button type="submit" disabled={importPin.length !== 4} className="px-6 py-3 rounded-2xl font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50">Restaurar</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    )}
+
+                    {showPinModal && <AdminPinActionModal title="Destrucción Total" message="Estás a punto de formatear TODO el sistema." pinValue={pinInput} onPinChange={(v) => { setPinInput(v); setDeleteError(''); }} onSubmit={handleProtectedDeleteSubmit} onClose={() => setShowPinModal(false)} isProcessing={isDeleting} requireDangerWord={true} errorMessage={deleteError} />}
                 </div>
             );
         }
+
+        window.__farmacia = { dbHelper, parseSQLBackup, buildSQLBackup, unitsDeductedBySale }; // para las pruebas automáticas (tools/prueba-chrome)
 
         const root = ReactDOM.createRoot(document.getElementById('root'));
         root.render(<App />);

@@ -1,7 +1,7 @@
 # Pendientes: mejoras de la v2.0
 
 - Proyecto: Sistema Farmacia · Responsable: Hugo Zúñiga
-- Fecha: 30/11/2026 · Versión de partida: v1.0
+- Fecha: 30/11/2026 · Versión de partida: v1.0 · Última entrega: v1.1 (bloque A)
 - Relacionados: [Diagnóstico](diagnostico-2026-11-30.md) · [Decisiones](decisiones.md) · [Cambios](cambios.md)
 
 Claude propuso 50 mejoras el 30/11/2026. Hugo aprobó 47 y descartó 3: el fiado (D-05), el comprobante por WhatsApp (D-06) y pasar a un servidor, que queda para después (D-07). La regla para todas es D-08: **lo que ya funciona tiene que seguir funcionando y funcionar mejor, sin perder ningún dato registrado.**
@@ -14,18 +14,18 @@ En «N.º» va el número que tenía cada mejora en la lista original de 50.
 
 | ID | N.º | Mejora | Hallazgo | Estado |
 |---|---|---|---|---|
-| P-01 | 1 | Verificar el PIN de administrador de verdad al anular y al borrar | H-03 | Pendiente |
-| P-02 | 2 | Anular una venta devuelve el stock y descuenta la lista «A Comprar» | H-04 | Pendiente |
-| P-03 | 3 | El mes por defecto de Reportes usa la hora de Bolivia, no la UTC | H-08 | Pendiente |
-| P-04 | 4 | ID de venta que nunca se repite (dos ventas en el mismo segundo no se pisan) | H-09 | Pendiente |
-| P-05 | 5 | El «−» del carrito quita el producto al llegar a 0; nunca cantidades negativas | H-10 | Pendiente |
-| P-06 | 6 | «Hoy» en Inicio cambia solo a medianoche | H-11 | Pendiente |
-| P-07 | 7 | El ticket muestra la fecha y la hora de la venta | H-12 | Pendiente |
-| P-08 | 8 | Restaurar lee y valida el archivo entero antes de tocar la base, hace un respaldo previo y avisa los errores | H-13 | Pendiente |
-| P-09 | 9 | El respaldo guarda todas las tablas («A Comprar», avisos, configuración y las nuevas de la v2.0) | H-14 | Pendiente |
-| P-10 | 10 | El stock se descuenta leyendo la base en el momento; avisa si no alcanza, sin bloquear la venta | H-15 | Pendiente |
-| P-11 | 11 | Cada venta guarda solo lo necesario de cada producto | H-16 | Pendiente |
-| P-12 | 12 | Un solo aviso de precio por producto, con el último precio vendido | H-17, H-20 | Pendiente |
+| P-01 | 1 | Verificar el PIN de administrador de verdad al anular y al borrar | H-03 | Hecho (v1.1) |
+| P-02 | 2 | Anular una venta devuelve el stock y descuenta la lista «A Comprar» | H-04 | Hecho (v1.1) |
+| P-03 | 3 | El mes por defecto de Reportes usa la hora de Bolivia, no la UTC | H-08 | Hecho (v1.1) |
+| P-04 | 4 | ID de venta que nunca se repite (dos ventas en el mismo segundo no se pisan) | H-09 | Hecho (v1.1) |
+| P-05 | 5 | El «−» del carrito quita el producto al llegar a 0; nunca cantidades negativas | H-10 | Hecho (v1.1) |
+| P-06 | 6 | «Hoy» en Inicio cambia solo a medianoche | H-11 | Hecho (v1.1) |
+| P-07 | 7 | El ticket muestra la fecha y la hora de la venta | H-12 | Hecho (v1.1) |
+| P-08 | 8 | Restaurar lee y valida el archivo entero antes de tocar la base, hace un respaldo previo y avisa los errores | H-13 | Hecho (v1.1) |
+| P-09 | 9 | El respaldo guarda todas las tablas («A Comprar», avisos, configuración y las nuevas de la v2.0) | H-14 | Hecho (v1.1) |
+| P-10 | 10 | El stock se descuenta leyendo la base en el momento; avisa si no alcanza, sin bloquear la venta | H-15 | Hecho (v1.1) |
+| P-11 | 11 | Cada venta guarda solo lo necesario de cada producto | H-16 | Hecho (v1.1) |
+| P-12 | 12 | Un solo aviso de precio por producto, con el último precio vendido | H-17, H-20 | Hecho (v1.1) |
 
 ## B. Limpieza de datos
 

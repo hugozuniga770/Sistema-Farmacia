@@ -26,6 +26,8 @@ python3 tools/prueba-chrome/importar_respaldo.py Farmacia.html ruta/al/respaldo.
 | Corrida | Fecha | Resultado |
 |---|---|---|
 | v1.0 · restaurar el respaldo del 30/11/2026 en Google Chrome for Testing 158 sin pantalla | 30/11/2026 | **48.102 productos y 980 ventas** en IndexedDB, igual que el archivo. Tardó unos 50 s. Sin errores de la página. Repetido con `importar_respaldo.py`: mismo resultado |
+| v1.1 · `probar_v11.py` sobre el perfil donde la v1.0 restauró el respaldo real | 30/11/2026 | **27 de 27 OK**: abre sin perder datos; P-01 a P-12; restaurar tarda 5 s (antes ~50 s); restaura los respaldos de la v1.0; sin errores de la página |
+| v1.0 restaura un respaldo hecho por la v1.1 (vuelta atrás) | 30/11/2026 | 48.102 productos y 983 ventas, sin errores |
 | v1.0 · `analizar_respaldo.py` sobre el mismo respaldo | 30/11/2026 | 48.102 productos y 980 ventas leídos, 0 líneas con error |
 
 ## 3. Trazabilidad

@@ -1,10 +1,11 @@
 # Sistema Farmacia — ERP y punto de venta de Farmacia Sentirse Bien
 
 - Responsable: Hugo Zúñiga
-- Repositorio: [hugozuniga770/Sistema-Farmacia](https://github.com/hugozuniga770/Sistema-Farmacia) (privado) · Versión: v1.0 («Fase 4»)
+- Repositorio: [hugozuniga770/Sistema-Farmacia](https://github.com/hugozuniga770/Sistema-Farmacia) (privado) · Versión: v1.1
 - Tecnología: un solo archivo HTML con React 18, Tailwind y Babel (desde CDN), IndexedDB del navegador, SheetJS para Excel y respaldo en SQL
 - Negocio: Farmacia Sentirse Bien, Santa Cruz, Bolivia (farmacia con consultorio: consultas, sueros, ecografías, fisioterapia y curaciones)
-- Estado al 30/11/2026 (21:15): **en uso con datos reales** desde el 20/01/2026. El respaldo de hoy tiene 48.102 productos y 980 ventas (958 completadas y 22 anuladas), Bs 88.473 vendidos. Se revisaron el código y los datos ([docs/diagnostico-2026-11-30.md](docs/diagnostico-2026-11-30.md)) y Hugo aprobó 47 mejoras para la **v2.0** ([docs/pendientes.md](docs/pendientes.md)). Las 3 descartadas se registran en D-05 a D-07. **En curso.**
+- Estado al 30/11/2026 (21:15): **en uso con datos reales** desde el 20/01/2026. El respaldo de hoy tiene 48.102 productos y 980 ventas (958 completadas y 22 anuladas), Bs 88.473 vendidos. Se revisaron el código y los datos ([docs/diagnostico-2026-11-30.md](docs/diagnostico-2026-11-30.md)) y Hugo aprobó 47 mejoras para la **v2.0** ([docs/pendientes.md](docs/pendientes.md)). Las 3 descartadas se registran en D-05 a D-07.
+- Estado al 30/11/2026 (21:30): **v1.1** con los 12 errores del bloque A arreglados (P-01 a P-12, C-03): el PIN se verifica, anular devuelve el stock, restaurar valida el archivo y hace un respaldo previo, y el respaldo guarda todas las tablas. La base no cambia de estructura: la v1.0 puede abrir los mismos datos y restaurar los respaldos de la v1.1. 27 pruebas sobre el respaldo real.
 
 ## 1. Qué hace
 
@@ -28,10 +29,10 @@ Es el sistema de caja, inventario y reportes de la farmacia. Se abre con doble c
 | FAR-RF-14 | Nuevo producto, con precio sugerido (costo × 1,35) y costo sugerido (precio × 0,70) que se aplican con un clic |
 | FAR-RF-15 | **Reportes** por mes: ingreso bruto, ganancia neta, totales por método de pago, desglose por día y lista de ventas de cada día con su detalle |
 | FAR-RF-16 | Exporta el mes a Excel: resumen financiero o reporte detallado con los productos de cada venta |
-| FAR-RF-17 | Anula una venta pidiendo el PIN de administrador. Una venta anulada no cuenta en los totales |
-| FAR-RF-18 | **Sistema:** descarga un respaldo `.sql` (inventario y ventas) que se puede subir a MySQL, MariaDB o PostgreSQL |
-| FAR-RF-19 | Restaura un respaldo `.sql` hecho por el mismo sistema, por lotes, sin trabar el navegador |
-| FAR-RF-20 | Zona de peligro: borra inventario y ventas pidiendo el PIN y la palabra `BORRAR` |
+| FAR-RF-17 | Anula una venta con el PIN de administrador (verificado). Devuelve al stock lo que la venta descontó y lo descuenta de «A Comprar». Una venta anulada no cuenta en los totales |
+| FAR-RF-18 | **Sistema:** descarga un respaldo `.sql` con todas las tablas (inventario, ventas, «A Comprar», avisos y configuración) que se puede subir a MySQL, MariaDB o PostgreSQL |
+| FAR-RF-19 | Restaura un respaldo `.sql` de la v1.0 o la v1.1: primero lo revisa y muestra qué trae, pide el PIN y descarga un respaldo de lo actual antes de reemplazar |
+| FAR-RF-20 | Zona de peligro: borra inventario y ventas con el PIN (verificado) y la palabra `BORRAR`, después de descargar un respaldo automático |
 | FAR-RF-21 | La primera vez que se abre pide crear un PIN de administrador de 4 cifras |
 
 ## 2. Cómo funciona

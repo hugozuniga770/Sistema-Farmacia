@@ -42,11 +42,12 @@ def chrome():
     return os.environ.get("CHROME") or shutil.which("google-chrome") or None
 
 
-async def abrir(p, perfil=PERFIL):
+async def abrir(p, perfil=PERFIL, zona="America/La_Paz"):
     """Contexto persistente (los datos de IndexedDB quedan en `perfil`), página y registro de la consola."""
     ctx = await p.chromium.launch_persistent_context(
         perfil, headless=True, executable_path=chrome(),
-        viewport={"width": 1440, "height": 900}, accept_downloads=True)
+        viewport={"width": 1440, "height": 900}, accept_downloads=True,
+        timezone_id=zona, locale="es-BO")
     await ctx.route("**/*", _servir)
     page = ctx.pages[0] if ctx.pages else await ctx.new_page()
     registro = []
