@@ -1,14 +1,17 @@
-# Render gratis se duerme tras 15 minutos sin uso y tarda ~1 minuto en despertar.
-# Esto lo visita cada 10 minutos en horario de atención (08:00 a 00:00 de Bolivia = 12:00 a 04:00 UTC) (D-16)
-# y pide la copia de seguridad diaria a las 07:00 de Bolivia (P-47).
+# Render gratis se duerme tras 15 minutos sin uso y tarda ~1 minuto en despertar (D-16).
+# Visita el sistema cada 30 minutos solo en el horario de ventas, sacado del respaldo real:
+# de 09:00 a 22:59 se hace el 99 % de las ventas; de 23:00 a 08:59 casi nunca se vende.
+# Ventana: 08:00 a 22:30 de Bolivia = 12:00 a 02:30 UTC. Con cada 30 min (y no cada 10) gasta
+# cerca de la mitad de horas: el servicio queda despierto unos 15 minutos de cada 30.
+# A las 07:00 de Bolivia pide la copia de seguridad diaria (P-47).
 # Configura en GitHub → Settings → Secrets and variables → Actions:
 #   variable FARMACIA_URL (ej. https://sistema-farmacia.onrender.com) y secreto COPIA_DIARIA_TOKEN (el mismo de Render).
 name: Mantener despierto y copia diaria
 
 on:
   schedule:
-    - cron: "*/10 12-23 * * *"
-    - cron: "*/10 0-3 * * *"
+    - cron: "*/30 12-23 * * *"
+    - cron: "*/30 0-2 * * *"
     - cron: "0 11 * * *"
   workflow_dispatch:
 

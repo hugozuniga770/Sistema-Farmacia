@@ -51,7 +51,9 @@ Render gratis se duerme tras 15 minutos sin uso (D-16). Para que no tarde en la 
    - pestaña **Secrets** → **New repository secret**: `COPIA_DIARIA_TOKEN` = el valor que copiaste.
 3. En **Actions → Mantener despierto y copia diaria → Run workflow**, pruébalo una vez. En SISTEMA → Respaldos aparece una «Copia diaria».
 
-Desde ahí, GitHub visita el sistema cada 10 minutos de 08:00 a 00:00 (hora de Bolivia) y guarda una copia a las 07:00.
+Desde ahí, GitHub visita el sistema cada 30 minutos de 08:00 a 22:30 (hora de Bolivia), el horario de ventas según el respaldo real, y guarda una copia a las 07:00.
+
+**Horas gratis de Render:** son 750 al mes **por espacio de trabajo** y solo se gastan mientras el servidor está despierto (una pantalla abierta sin usar no lo despierta). Bots-WhatsApp se mantiene despierto todo el día y usa casi todas las de su espacio de trabajo, así que la farmacia va en un **espacio de trabajo propio** («Farmacia»). Si un espacio pasa las 750 horas, Render apaga todos sus servicios gratis hasta el mes siguiente.
 
 ## 3. Migrar los datos de la versión HTML
 
