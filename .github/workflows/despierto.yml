@@ -5,7 +5,7 @@
 # cerca de la mitad de horas: el servicio queda despierto unos 15 minutos de cada 30.
 # A las 07:00 de Bolivia pide la copia de seguridad diaria (P-47).
 # Configura en GitHub → Settings → Secrets and variables → Actions:
-#   variable FARMACIA_URL (ej. https://sistema-farmacia.onrender.com) y secreto COPIA_DIARIA_TOKEN (el mismo de Render).
+#   variable FARMACIA_URL (hoy https://sistema-farmacia-gug1.onrender.com) y secreto COPIA_DIARIA_TOKEN (el mismo de Render).
 name: Mantener despierto y copia diaria
 
 on:

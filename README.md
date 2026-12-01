@@ -13,6 +13,7 @@
 
 > Redactado con asistencia de Claude (Anthropic).
 
+- Estado al 01/12/2026 (00:55): en línea en **https://sistema-farmacia-gug1.onrender.com** (espacio de trabajo de Render propio, despertador cada 30 min de 08:00 a 22:30; C-08).
 - Estado al 30/11/2026 (22:30): la **v2.0** pasa el sistema a **Django con servidor**, con la estructura de UPBus y del proyecto de salas (vistas, servicios y reglas), y suma las 47 mejoras aprobadas y los **tres perfiles**: cajero, administrador o gerente, y dueño (C-04 a C-07). El respaldo real se migra en 5,6 s, completo y al centavo. La **v1.1** (HTML) queda en `legado/` como plan B sin internet y abre los respaldos que exporta la v2.0.
 - Estado al 30/11/2026 (21:30): **v1.1** (HTML) con los 12 errores del bloque A arreglados (C-03).
 - Estado al 30/11/2026 (21:15): repositorio creado con la v1.0, el diagnóstico de los datos reales y las mejoras aprobadas (C-01, C-02).

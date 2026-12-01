@@ -39,7 +39,7 @@
 
    `DJANGO_SECRET_KEY` y `COPIA_DIARIA_TOKEN` las genera Render solas.
 3. **Apply**. La primera vez tarda unos 3 minutos: instala, crea las tablas en Neon y crea tu cuenta de **dueño**.
-4. Abre la dirección que te da Render (por ejemplo `https://sistema-farmacia.onrender.com`) y entra con tu usuario y contraseña.
+4. Abre la dirección que te da Render (la de la farmacia es `https://sistema-farmacia-gug1.onrender.com`) y entra con tu usuario y contraseña.
 
 ### Paso 3 · Mantenerlo despierto y la copia diaria (GitHub Actions)
 
@@ -53,7 +53,7 @@ Render gratis se duerme tras 15 minutos sin uso (D-16). Para que no tarde en la 
 
 Desde ahí, GitHub visita el sistema cada 30 minutos de 08:00 a 22:30 (hora de Bolivia), el horario de ventas según el respaldo real, y guarda una copia a las 07:00.
 
-**Horas gratis de Render:** son 750 al mes **por espacio de trabajo** y solo se gastan mientras el servidor está despierto (una pantalla abierta sin usar no lo despierta). Bots-WhatsApp se mantiene despierto todo el día y usa casi todas las de su espacio de trabajo, así que la farmacia va en un **espacio de trabajo propio** («Farmacia»). Si un espacio pasa las 750 horas, Render apaga todos sus servicios gratis hasta el mes siguiente.
+**Horas gratis de Render:** son 750 al mes **por espacio de trabajo** y solo se gastan mientras el servidor está despierto (una pantalla abierta sin usar no lo despierta). Bots-WhatsApp se mantiene despierto todo el día y usa casi todas las de su espacio de trabajo, así que la farmacia va en un **espacio de trabajo propio** («Farmacia», servicio `sistema-farmacia`). El servicio que estuvo en el espacio del bot se borró el 01/12/2026; los datos no se movieron porque viven en Neon. Si un espacio pasa las 750 horas, Render apaga todos sus servicios gratis hasta el mes siguiente.
 
 ## 3. Migrar los datos de la versión HTML
 
