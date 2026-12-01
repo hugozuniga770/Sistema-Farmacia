@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titulo %}Vencimientos{% endblock %}
+{% block contenido %}
+<div class="space-y-5">
+    <div class="flex justify-between items-end"><div><h2 class="text-3xl font-bold">Vencimientos</h2><p class="text-slate-500">Lotes con unidades que vencen en los próximos días. Al vender, sale primero lo que vence antes.</p></div>
+        <div class="flex gap-2"><a href="?dias=30" class="boton b-gris">30 días</a><a href="?dias=60" class="boton b-gris">60</a><a href="?dias=90" class="boton b-gris">90</a><a href="?dias=365" class="boton b-gris">1 año</a></div></div>
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Producto</th><th>Lote</th><th>Vence</th><th class="text-right">Unidades</th></tr></thead><tbody>
+    {% for lote, estado in lotes %}<tr><td class="font-bold"><a class="hover:underline" href="{% url 'inventario:detalle' lote.producto_id %}">{{ lote.producto.nombre }}</a></td><td>{{ lote.numero|default:"s/n" }}</td>
+        <td class="font-bold {% if estado == 'vencido' %}text-red-600{% elif estado == 30 %}text-orange-600{% else %}text-amber-600{% endif %}">{{ lote.vence|date:"d/m/Y" }}{% if estado == 'vencido' %} · vencido{% else %} · menos de {{ estado|default:"…" }} días{% endif %}</td><td class="text-right">{{ lote.cantidad }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-center p-10 text-slate-400">No hay lotes por vencer en ese plazo.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

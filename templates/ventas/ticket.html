@@ -1,0 +1,43 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}{{ venta.documento }} {{ venta.numero }}{% endblock %}
+{% block clase_main %}min-h-[calc(100vh-64px)] bg-slate-200 flex flex-col items-center p-8{% endblock %}
+{% block contenido %}
+<div class="w-full max-w-md flex justify-between mb-6 no-print gap-3">
+    <a href="{% url 'ventas:caja' %}" class="boton bg-white text-slate-700 shadow-sm border"><i class="fas fa-arrow-left"></i> {% if nueva %}Nueva venta{% else %}Caja{% endif %}</a>
+    <a href="{% url 'ventas:detalle' venta.pk %}" class="boton bg-white text-slate-700 shadow-sm border">Detalle</a>
+    <button onclick="window.print()" id="imprimir" class="boton b-primario px-8 shadow-lg {% if nueva %}animate-pulse{% endif %}"><i class="fas fa-print"></i> IMPRIMIR</button>
+</div>
+{% if nueva and venta.cambio %}<div class="no-print mb-4 bg-emerald-600 text-white rounded-2xl px-6 py-3 font-bold text-xl shadow-lg">Cambio: Bs {{ venta.cambio|bs }}</div>{% endif %}
+
+<!-- El ticket: mismo diseño que la v1.x (48 mm para la impresora térmica de 58 mm). Fecha y hora: las de la venta (H-12). -->
+<div id="ticket-print-area" class="shadow-2xl bg-white mx-auto" style="width: 48mm; min-height: 100mm;">
+    <div class="text-center mb-4">
+        {% if venta.documento == "Ticket" %}
+        <h2 class="text-[14px] font-bold uppercase tracking-wide">FARMACIA<br/>SENTIRSE BIEN</h2><p class="text-[10px] text-gray-500 my-1">NIT: {{ FARMACIA.nit }}</p><p class="text-[10px] text-gray-500">{{ FARMACIA.ciudad }}</p>
+        {% else %}
+        <h2 class="text-[15px] font-bold uppercase tracking-wide">RECIBO DE VENTA</h2><p class="text-[10px] text-gray-500 my-1">Documento No Fiscal</p><p class="text-[10px] text-gray-500">{{ FARMACIA.nombre }}</p>
+        {% endif %}
+    </div>
+    <div class="border-t border-dashed border-gray-300 my-3"></div>
+    <div class="text-[10px] space-y-1.5 px-1">
+        <div class="flex justify-between text-gray-600"><span>{{ venta.momento|hora_local:"%d/%m/%Y" }}</span><span>{{ venta.momento|hora_local:"%H:%M" }}</span></div>
+        <div class="font-medium text-gray-800">Cli: <span class="font-normal text-gray-600">{{ venta.cliente_nombre|slice:":25" }}</span></div>
+        {% if venta.documento == "Ticket" %}<div class="font-medium text-gray-800">NIT: <span class="font-normal text-gray-600">{{ venta.cliente_nit }}</span></div>{% endif %}
+        <div class="font-medium text-gray-800">Pago: <span class="font-normal text-gray-600">{% if venta.metodo_pago == "Mixto" %}{% for p in pagos %}{{ p.metodo }} {{ p.monto|bs }}{% if not forloop.last %} + {% endif %}{% endfor %}{% else %}{{ venta.metodo_pago }}{% endif %}</span></div>
+    </div>
+    <div class="border-t border-dashed border-gray-300 my-3"></div>
+    <table class="w-full text-[10px] border-collapse table-fixed">
+        <thead><tr><th class="w-[15%] text-center border-b border-gray-300 pb-2">#</th><th class="w-[55%] text-left border-b border-gray-300 pb-2 pl-2">Producto</th><th class="w-[30%] text-right border-b border-gray-300 pb-2">Total</th></tr></thead>
+        <tbody>
+        {% for l in lineas %}<tr><td class="text-center align-top pt-3 font-bold">{{ l.cantidad }}</td><td class="text-left align-top pt-3 pl-2 pr-1"><div class="prod-name font-medium">{{ l.nombre }}</div></td><td class="text-right align-top pt-3 font-bold">{{ l.precio|por:l.cantidad|bs }}</td></tr>{% endfor %}
+        </tbody>
+    </table>
+    <div class="border-t border-dashed border-gray-300 my-4"></div>
+    {% if venta.descuento %}<div class="flex justify-between text-[10px] px-1"><span>Subtotal</span><span>{{ venta.subtotal|bs }}</span></div><div class="flex justify-between text-[10px] px-1 mb-1"><span>Descuento</span><span>-{{ venta.descuento|bs }}</span></div>{% endif %}
+    <div class="flex justify-between text-[14px] font-bold items-center px-1"><span class="text-gray-600 text-[12px] uppercase">TOTAL Bs:</span><span class="text-[16px] text-black">{{ venta.total|bs }}</span></div>
+    {% if venta.recibido %}<div class="flex justify-between text-[10px] px-1 mt-1"><span>Recibido</span><span>{{ venta.recibido|bs }}</span></div><div class="flex justify-between text-[10px] px-1"><span>Cambio</span><span>{{ venta.cambio|bs }}</span></div>{% endif %}
+    <div class="text-center text-[10px] mt-6 text-gray-400 italic"><p class="mb-1">"{{ FARMACIA.lema }}"</p><p>Gracias por su preferencia</p><p class="mt-2 not-italic text-[9px] text-gray-500">Ref: {{ venta.numero }}</p>{% if venta.estado == "Anulada" %}<p class="not-italic font-bold">ANULADA</p>{% endif %}<br/>.</div>
+    <div style="height: 10px; width: 100%;"></div>
+</div>
+{% endblock %}
+{% block final %}<script>document.getElementById('imprimir').focus(); document.addEventListener('keydown', e => { if (e.key === 'Escape') location.href = "{% url 'ventas:caja' %}"; });</script>{% endblock %}

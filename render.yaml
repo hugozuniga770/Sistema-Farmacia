@@ -1,0 +1,29 @@
+# Render: el servicio web del Sistema Farmacia (documentacion/05-operacion.md).
+# La base de datos es PostgreSQL en Neon (D-15): su dirección va en DATABASE_URL.
+services:
+  - type: web
+    name: sistema-farmacia
+    runtime: python
+    plan: free  # se duerme tras 15 min sin uso; GitHub Actions lo mantiene despierto en horario de atención (D-16)
+    region: virginia  # la más cerca de Bolivia y de Neon us-east-1
+    autoDeployTrigger: checksPass  # solo despliega si las pruebas de GitHub pasan
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && python manage.py crear_administrador --si-hay-variables && gunicorn config.wsgi --workers 2 --timeout 180 --bind 0.0.0.0:$PORT
+    healthCheckPath: /salud/
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.8
+      - key: DATABASE_URL
+        sync: false
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: FARMACIA_ADMIN_USUARIO
+        sync: false
+      - key: FARMACIA_ADMIN_CLAVE
+        sync: false
+      - key: FARMACIA_ADMIN_PIN
+        sync: false
+      - key: COPIA_DIARIA_TOKEN
+        generateValue: true

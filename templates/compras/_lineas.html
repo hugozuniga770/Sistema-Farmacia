@@ -1,0 +1,8 @@
+<table class="tabla" id="lineas"><thead><tr><th>Producto</th><th class="w-28">Cantidad</th><th class="w-32">Costo unit. (Bs)</th><th class="w-36">Lote</th><th class="w-44">Vence</th><th></th></tr></thead><tbody>
+{% for l in lineas %}<tr><td class="font-bold"><input type="hidden" name="producto_id" value="{{ l.producto_id }}">{{ l.producto.nombre }}<div class="text-xs text-slate-400 font-normal">Stock {{ l.producto.stock }} · costo actual Bs {{ l.producto.costo }}</div></td>
+    <td><input name="cantidad" type="number" min="0" value="{{ l.cantidad }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
+    <td><input name="costo" type="number" step="0.01" min="0" value="{{ l.costo }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
+    <td><input name="lote" value="{{ l.lote }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
+    <td><input name="vence" type="date" value="{{ l.vence|date:'Y-m-d' }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
+    <td>{% if editable %}<button type="button" class="quitar text-slate-300 hover:text-red-500"><i class="fas fa-trash-alt"></i></button>{% endif %}</td></tr>{% endfor %}
+</tbody></table>

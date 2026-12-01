@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Venta {{ venta.numero }}{% endblock %}
+{% block contenido %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <div class="flex flex-wrap justify-between items-end gap-3">
+        <div><h2 class="text-3xl font-bold">{{ venta.documento }} {{ venta.numero }}</h2>
+            <p class="text-slate-500 mt-1">{{ venta.momento|hora_local:"%d/%m/%Y %H:%M:%S" }} · Pago: <b>{{ venta.metodo_pago }}</b> · Cajero: {{ venta.usuario|default:"—" }}{% if venta.legado %} · <span class="chip bg-slate-50 border-slate-200">de la v1.x</span>{% endif %}</p></div>
+        <div class="flex gap-2"><a href="{% url 'ventas:ticket' venta.pk %}" class="boton b-gris"><i class="fas fa-print"></i> Reimprimir</a>
+            {% if user.es_administrador %}<a href="{% url 'reportes:reportes' %}?mes={{ venta.momento|hora_local:'%Y-%m' }}&dia={{ venta.momento|hora_local:'%Y-%m-%d' }}" class="boton b-gris">Volver al día</a>{% endif %}</div>
+    </div>
+    <div class="grid md:grid-cols-4 gap-4">
+        <div class="tarjeta p-5"><p class="etiqueta">Estado</p><span class="px-3 py-1 rounded-full text-sm font-bold {% if venta.estado == 'Anulada' %}bg-red-100 text-red-700{% else %}bg-emerald-100 text-emerald-700{% endif %}">{{ venta.estado }}</span>
+            {% if venta.anulada_en %}<p class="text-xs text-slate-500 mt-2">{{ venta.anulada_en|hora_local }} · autorizó {{ venta.anulada_por }}{% if venta.motivo_anulacion %}: {{ venta.motivo_anulacion }}{% endif %}</p>{% endif %}</div>
+        <div class="tarjeta p-5"><p class="etiqueta">Total cobrado</p><p class="text-3xl font-extrabold">Bs {{ venta.total|bs }}</p>{% if venta.descuento %}<p class="text-xs text-slate-500">Descuento Bs {{ venta.descuento|bs }}: {{ venta.descuento_motivo }}</p>{% endif %}</div>
+        <div class="tarjeta p-5"><p class="etiqueta">Devuelto</p><p class="text-3xl font-extrabold">Bs {{ venta.devuelto|bs }}</p></div>
+        {% if es_admin %}<div class="tarjeta p-5"><p class="etiqueta">Ganancia confirmada</p><p class="text-3xl font-extrabold text-blue-700">Bs {{ venta.ganancia|bs }}</p>{% if venta.venta_sin_costo %}<p class="text-xs text-amber-600 font-bold">Bs {{ venta.venta_sin_costo|bs }} sin costo cargado</p>{% endif %}</div>
+        {% else %}<div class="tarjeta p-5"><p class="etiqueta">Cajero</p><p class="text-xl font-bold">{{ venta.usuario|default:"—" }}</p></div>{% endif %}
+    </div>
+    <div class="tarjeta p-5 text-sm flex flex-wrap gap-6">
+        {% if venta.autorizada_por %}<span class="text-amber-700"><i class="fas fa-key"></i> Autorizó: <b>{{ venta.autorizada_por }}</b></span>{% endif %}
+        <span>Cliente: <b>{% if venta.cliente and es_admin %}<a class="underline" href="{% url 'clientes:detalle' venta.cliente_id %}">{{ venta.cliente_nombre }}</a>{% else %}{{ venta.cliente_nombre }}{% endif %}</b> · NIT/CI {{ venta.cliente_nit }}</span>
+        {% for p in pagos %}<span>{{ p.metodo }}: <b>Bs {{ p.monto|bs }}</b></span>{% endfor %}
+        {% if venta.recibido %}<span>Recibido Bs {{ venta.recibido|bs }} · cambio Bs {{ venta.cambio|bs }}</span>{% endif %}
+        {% if venta.receta_numero %}<span><i class="fas fa-prescription"></i> Receta {{ venta.receta_numero }} · Dr(a). {{ venta.receta_medico }}{% if venta.receta_paciente_ci %} · CI {{ venta.receta_paciente_ci }}{% endif %}</span>{% endif %}
+        {% if venta.datos_completados %}<span class="text-amber-600">La v1.0 no guardó el pago o el documento: se completó como Efectivo / Ticket.</span>{% endif %}
+    </div>
+
+    <form method="post" action="{% url 'ventas:devolver' venta.pk %}" class="tarjeta overflow-hidden" id="form-devolver">{% csrf_token %}
+        <table class="tabla"><thead><tr><th>Producto o servicio</th><th class="text-right">Cant.</th><th class="text-right">Precio</th><th class="text-right">Subtotal</th><th class="text-right">Devuelto</th>{% if venta.estado != 'Anulada' %}<th class="text-right">Devolver</th>{% endif %}</tr></thead><tbody>
+        {% for l in lineas %}<tr><td><div class="font-bold">{% if l.producto_id and es_admin %}<a class="hover:underline" href="{% url 'inventario:detalle' l.producto_id %}">{{ l.nombre }}</a>{% else %}{{ l.nombre }}{% endif %}</div>
+            <div class="text-xs text-slate-500">{% if l.es_servicio %}Servicio{% if l.medico %} · {{ l.medico }}{% if es_admin %} (comisión Bs {{ l.comision|bs }}){% endif %}{% endif %}{% elif es_admin %}Costo Bs {{ l.costo|bs }}{% endif %}</div></td>
+            <td class="text-right">{{ l.cantidad }}</td><td class="text-right">{{ l.precio|bs }}</td><td class="text-right font-bold">{{ l.total|bs }}</td><td class="text-right">{{ l.devuelto }}</td>
+            {% if venta.estado != 'Anulada' %}<td class="text-right"><input type="number" name="linea_{{ l.pk }}" min="0" max="{{ l.cantidad|add:0 }}" value="0" class="campo !w-20 text-right !py-1"></td>{% endif %}</tr>{% endfor %}
+        </tbody></table>
+        {% if venta.estado != 'Anulada' %}
+        <div class="p-5 border-t grid md:grid-cols-4 gap-3 items-end bg-slate-50">
+            <div class="md:col-span-2"><label class="etiqueta">Motivo de la devolución</label><input name="motivo" required class="campo"></div>
+            <div><label class="etiqueta">Se devuelve en</label><select name="metodo" class="campo"><option>Efectivo</option><option>QR</option><option>Tarjeta</option></select></div>
+            <div><label class="etiqueta">PIN de administrador</label><input name="pin" type="password" inputmode="numeric" maxlength="4" required class="campo text-center tracking-[0.5em] font-bold"></div>
+            <button class="boton b-gris md:col-span-4"><i class="fas fa-rotate-left"></i> Devolver lo marcado</button>
+        </div>
+        {% endif %}
+    </form>
+
+    {% if devoluciones %}<div class="tarjeta p-5"><h4 class="font-bold mb-2">Devoluciones</h4>{% for d in devoluciones %}<p class="text-sm">{{ d.momento|hora_local }} · Bs {{ d.monto|bs }} en {{ d.metodo }} · {{ d.motivo }} · autorizó {{ d.autorizo }}</p>{% endfor %}</div>{% endif %}
+
+    {% if venta.estado != 'Anulada' %}
+    <form method="post" action="{% url 'ventas:anular' venta.pk %}" class="bg-red-50 border-2 border-red-200 rounded-3xl p-6 grid md:grid-cols-4 gap-3 items-end">{% csrf_token %}
+        <div class="md:col-span-4"><h4 class="font-bold text-red-800 text-lg"><i class="fas fa-rotate-left"></i> Anular venta</h4><p class="text-sm text-red-600">Devuelve al stock lo que salió y lo descuenta de «A Comprar». Pide el PIN de un administrador.</p></div>
+        <div class="md:col-span-2"><label class="etiqueta">Motivo</label><input name="motivo" class="campo"></div>
+        <div><label class="etiqueta">PIN</label><input name="pin" type="password" inputmode="numeric" maxlength="4" required class="campo text-center tracking-[0.5em] font-bold"></div>
+        <button class="boton b-rojo">Anular Venta</button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

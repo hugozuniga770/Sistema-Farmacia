@@ -1,0 +1,51 @@
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
+
+from comun.vistas import con_rechazo, solo_admin
+
+from . import servicios
+from .models import Compra, Proveedor
+
+
+def _lineas_del_formulario(post):
+    ids = post.getlist("producto_id")
+    return [{"producto_id": ids[i], "cantidad": post.getlist("cantidad")[i], "costo": post.getlist("costo")[i],
+             "lote": post.getlist("lote")[i], "vence": post.getlist("vence")[i]} for i in range(len(ids))]
+
+
+@solo_admin
+def lista(request):
+    return render(request, "compras/lista.html", {"compras": Compra.objects.select_related("proveedor", "usuario")[:200],
+                                                  "proveedores": Proveedor.objects.all()})
+
+
+@require_POST
+@solo_admin
+def desde_a_comprar(request):
+    compra, ok = con_rechazo(request, servicios.pedido_desde_a_comprar, request.user, request.POST.get("proveedor"),
+                             exito="Pedido creado desde «A Comprar». Revisa cantidades y costos al recibirlo.")
+    return redirect("compras:detalle", compra.pk) if ok else redirect("compras:lista")
+
+
+@solo_admin
+def nueva(request):
+    if request.method == "POST":
+        compra, ok = con_rechazo(request, servicios.crear_compra, request.user, request.POST.get("proveedor"), request.POST.get("factura"),
+                                 _lineas_del_formulario(request.POST), exito="Compra guardada como pedido.")
+        if ok:
+            return redirect("compras:detalle", compra.pk)
+    return render(request, "compras/nueva.html", {"proveedores": Proveedor.objects.all()})
+
+
+@solo_admin
+def detalle(request, compra_id):
+    compra = get_object_or_404(Compra.objects.select_related("proveedor"), pk=compra_id)
+    if request.method == "POST":
+        if request.POST.get("accion") == "borrar":
+            _, ok = con_rechazo(request, servicios.borrar_pedido, request.user, compra_id, exito="Pedido borrado.")
+            return redirect("compras:lista") if ok else redirect("compras:detalle", compra_id)
+        con_rechazo(request, servicios.recibir, request.user, compra_id, _lineas_del_formulario(request.POST), request.POST.get("factura", ""),
+                    request.POST.get("actualizar_precio") == "on", exito="Compra recibida: el stock, los costos y los lotes se actualizaron.")
+        return redirect("compras:detalle", compra_id)
+    return render(request, "compras/detalle.html", {"compra": compra, "lineas": compra.lineas.select_related("producto"),
+                                                    "editable": compra.estado == Compra.Estado.PEDIDO})

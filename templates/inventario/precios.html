@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Lista de precios{% endblock %}
+{% block contenido %}
+<div class="space-y-5">
+    <div><h2 class="text-3xl font-bold">Importar lista de precios</h2><p class="text-slate-500">Sube el Excel (.xlsx) o .csv del distribuidor. La primera fila debe tener «Nombre» o «Código», y «Costo» o «Precio». Primero ves qué encontró; nada cambia hasta que aplicas.</p></div>
+    <form method="post" enctype="multipart/form-data" class="tarjeta p-6 flex gap-3 items-center">{% csrf_token %}
+        <input type="file" name="archivo" accept=".xlsx,.csv" required class="campo"><button class="boton b-azul">Revisar</button></form>
+    {% if encontrados or faltan %}
+    <form method="post" class="tarjeta p-6 space-y-4">{% csrf_token %}<input type="hidden" name="accion" value="aplicar">
+        <p class="font-bold">{{ nombre_archivo }}: {{ total_encontrados }} productos encontrados, {{ total_faltan }} no encontrados.</p>
+        <div class="flex gap-6 text-sm font-bold"><label class="flex gap-2"><input type="checkbox" name="costo" checked> Actualizar costo</label><label class="flex gap-2"><input type="checkbox" name="precio" checked> Actualizar precio</label></div>
+        <button class="boton b-primario">Aplicar a los {{ total_encontrados }} encontrados</button>
+        <table class="tabla"><thead><tr><th>En el archivo</th><th>Producto del sistema</th><th class="text-right">Costo actual → nuevo</th><th class="text-right">Precio actual → nuevo</th></tr></thead><tbody>
+        {% for f in encontrados %}<tr><td>{{ f.nombre }} <span class="text-xs text-slate-400">{{ f.codigo }}</span></td><td class="font-bold">{{ f.producto.nombre }}</td>
+            <td class="text-right">{{ f.producto.costo|bs }} → <b>{% if f.costo != None %}{{ f.costo|bs }}{% else %}—{% endif %}</b></td><td class="text-right">{{ f.producto.precio|bs }} → <b>{% if f.precio != None %}{{ f.precio|bs }}{% else %}—{% endif %}</b></td></tr>{% endfor %}
+        </tbody></table>
+        {% if faltan %}<details><summary class="cursor-pointer font-bold text-slate-500">No encontrados ({{ total_faltan }})</summary><ul class="text-sm mt-2 columns-2">{% for f in faltan %}<li>{{ f.nombre }} {{ f.codigo }}</li>{% endfor %}</ul></details>{% endif %}
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

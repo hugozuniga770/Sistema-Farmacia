@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Clientes{% endblock %}
+{% block contenido %}
+<div class="space-y-5">
+    <div class="flex flex-wrap justify-between items-end gap-3"><div><h2 class="text-3xl font-bold">Clientes y pacientes</h2><p class="text-slate-500">Se guardan solos al cobrar con un NIT/CI. Al escribir el NIT en la caja, el nombre se completa.</p></div>
+        {% if user.es_administrador %}<a href="{% url 'clientes:medicos' %}" class="boton b-gris"><i class="fas fa-user-doctor"></i> Médicos</a>{% endif %}</div>
+    <form class="flex gap-3"><input name="q" value="{{ q }}" class="campo" placeholder="Nombre o NIT/CI" autofocus><button class="boton b-primario">Buscar</button></form>
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Nombre</th><th>NIT/CI</th><th>Teléfono</th><th class="text-right">Compras</th><th class="text-right">Total</th></tr></thead><tbody>
+    {% for c in clientes %}<tr class="clic" onclick="location.href='{% url 'clientes:detalle' c.pk %}'"><td class="font-bold">{{ c.nombre }}</td><td>{{ c.nit }}</td><td>{{ c.telefono|default:"—" }}</td><td class="text-right">{{ c.compras }}</td><td class="text-right font-bold">Bs {{ c.gastado|default:0|bs }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="text-center p-10 text-slate-400">Todavía no hay clientes guardados.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

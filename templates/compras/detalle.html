@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Compra {{ compra.pk }}{% endblock %}
+{% block contenido %}
+<form method="post" class="space-y-5">{% csrf_token %}
+    <div class="flex flex-wrap justify-between items-end gap-3"><div><a href="{% url 'compras:lista' %}" class="text-sm text-slate-500 hover:underline"><i class="fas fa-arrow-left"></i> Compras</a>
+        <h2 class="text-3xl font-bold">Compra {{ compra.pk }} · {{ compra.proveedor|default:"sin proveedor" }}</h2>
+        <p class="text-slate-500">{{ compra.creada|hora_local }} · {{ compra.get_estado_display }}{% if compra.recibida %} el {{ compra.recibida|hora_local }}{% endif %} · Total Bs {{ compra.total|bs }}</p></div>
+        {% if compra.estado == 'pedido' %}<button name="accion" value="borrar" class="boton b-gris" onclick="return confirm('¿Borrar este pedido?')"><i class="fas fa-trash"></i> Borrar pedido</button>{% endif %}</div>
+    {% if compra.estado == 'pedido' %}<div class="tarjeta p-6"><label class="etiqueta">N.º de factura</label><input name="factura" value="{{ compra.factura }}" class="campo md:!w-80"></div>{% endif %}
+    <div class="tarjeta overflow-visible">{% include "compras/_lineas.html" with editable=editable %}{% if compra.estado == 'pedido' %}{% include "compras/_buscador.html" %}{% endif %}</div>
+    {% if compra.estado == 'pedido' %}
+    <div class="tarjeta p-6 flex flex-wrap gap-4 items-center justify-between">
+        <label class="flex gap-2 items-center text-sm font-bold"><input type="checkbox" name="actualizar_precio"> Si el costo sube, subir el precio al sugerido (costo × 1,35)</label>
+        <button name="accion" value="recibir" class="boton b-verde py-4 px-8" onclick="return confirm('¿Recibir? Sube el stock y actualiza los costos.')"><i class="fas fa-box-open"></i> Recibir mercadería</button>
+    </div>{% endif %}
+</form>
+{% endblock %}

@@ -14,3 +14,12 @@ __pycache__/
 # Sistema
 .DS_Store
 Thumbs.db
+tools/prueba-chrome/tailwind-play.js
+
+# Django
+.env
+db.sqlite3
+staticfiles/
+.venv/
+venv/
+tools/prueba-chrome/perfil-*/

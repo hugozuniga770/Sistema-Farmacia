@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titulo %}Conteo físico{% endblock %}
+{% block contenido %}
+<div class="space-y-5">
+    <div><h2 class="text-3xl font-bold">Conteo físico</h2><p class="text-slate-500">Escribe lo que contaste en el estante. Solo se ajustan los que cambian, con el motivo «Conteo físico» en el historial.</p></div>
+    <form class="flex flex-wrap gap-3"><input name="q" value="{{ q }}" class="campo flex-1" placeholder="Buscar">
+        <select name="cat" class="campo !w-56"><option value="">Todas las categorías</option>{% for c in categorias %}<option {% if c == cat %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        <select name="filtro" class="campo !w-48"><option value="con_stock" {% if filtro == 'con_stock' %}selected{% endif %}>Con stock</option><option value="" {% if filtro == '' %}selected{% endif %}>Todos los activos</option></select>
+        <button class="boton b-primario">Filtrar</button></form>
+    <form method="post" class="tarjeta overflow-hidden">{% csrf_token %}
+        <table class="tabla"><thead><tr><th>Producto</th><th class="text-right">En el sistema</th><th class="text-right w-40">Contado</th></tr></thead><tbody>
+        {% for p in productos %}<tr><td class="font-bold">{{ p.nombre }}<div class="text-xs text-slate-400 font-normal">{{ p.categoria }}</div></td><td class="text-right">{{ p.stock }}</td>
+            <td class="text-right"><input name="contado_{{ p.pk }}" type="number" min="0" class="campo !w-28 text-right !py-1" placeholder="{{ p.stock }}"></td></tr>
+        {% empty %}<tr><td colspan="3" class="text-center p-8 text-slate-400">Nada con ese filtro.</td></tr>{% endfor %}</tbody></table>
+        <div class="p-5 border-t text-right"><button class="boton b-primario" onclick="return confirm('¿Aplicar el conteo?')"><i class="fas fa-clipboard-check"></i> Aplicar conteo</button></div>
+    </form>
+</div>
+{% endblock %}

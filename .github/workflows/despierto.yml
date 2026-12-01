@@ -1,0 +1,28 @@
+# Render gratis se duerme tras 15 minutos sin uso y tarda ~1 minuto en despertar.
+# Esto lo visita cada 10 minutos en horario de atención (08:00 a 00:00 de Bolivia = 12:00 a 04:00 UTC) (D-16)
+# y pide la copia de seguridad diaria a las 07:00 de Bolivia (P-47).
+# Configura en GitHub → Settings → Secrets and variables → Actions:
+#   variable FARMACIA_URL (ej. https://sistema-farmacia.onrender.com) y secreto COPIA_DIARIA_TOKEN (el mismo de Render).
+name: Mantener despierto y copia diaria
+
+on:
+  schedule:
+    - cron: "*/10 12-23 * * *"
+    - cron: "*/10 0-3 * * *"
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+jobs:
+  visitar:
+    runs-on: ubuntu-latest
+    if: vars.FARMACIA_URL != ''
+    steps:
+      - name: Despertar
+        run: curl -fsS --max-time 120 --retry 2 "${{ vars.FARMACIA_URL }}/salud/" || true
+      - name: Copia de seguridad diaria
+        if: github.event.schedule == '0 11 * * *' || github.event_name == 'workflow_dispatch'
+        env:
+          TOKEN: ${{ secrets.COPIA_DIARIA_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "Falta el secreto COPIA_DIARIA_TOKEN"; exit 0; fi
+          curl -fsS --max-time 180 -X POST -H "X-Token: $TOKEN" "${{ vars.FARMACIA_URL }}/sistema/copia-diaria/"

@@ -1,0 +1,39 @@
+# Corre las pruebas en cada push y Pull Request, contra PostgreSQL de verdad (FAR-RT-09).
+# Render solo despliega si esto pasa (autoDeployTrigger: checksPass).
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  servidor:
+    name: Django (pytest con PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: farmacia
+          POSTGRES_PASSWORD: farmacia
+          POSTGRES_DB: farmacia
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://farmacia:farmacia@localhost:5432/farmacia
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Configuración de Django
+        run: python manage.py check
+      - name: Ninguna migración olvidada
+        run: python manage.py makemigrations --check --dry-run
+      - name: Archivos estáticos
+        run: mkdir -p staticfiles && DJANGO_DEBUG=0 DJANGO_SECRET_KEY=solo-para-la-prueba python manage.py collectstatic --noinput
+      - run: python -m pytest

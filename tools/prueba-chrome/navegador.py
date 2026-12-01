@@ -25,11 +25,13 @@ LIBRERIAS = {
 
 async def _servir(route):
     url = route.request.url
-    if url.startswith("http://localhost"):
+    if url.startswith(("http://localhost", "http://127.0.0.1")):
         return await route.continue_()
     if "cdn.tailwindcss.com" in url:
-        return await route.fulfill(path=os.path.join(NM, "@tailwindcss/browser/dist/index.global.js"),
-                                   content_type="application/javascript")
+        # tailwind-play.js: copia del Play CDN v3 (el mismo que usa el sistema), si se descargó; si no, el de npm (v4, parecido)
+        propio = os.path.join(AQUI, "tailwind-play.js")
+        ruta = propio if os.path.exists(propio) else os.path.join(NM, "@tailwindcss/browser/dist/index.global.js")
+        return await route.fulfill(path=ruta, content_type="application/javascript")
     for final, ruta in LIBRERIAS.items():
         if url.endswith(final):
             tipo = "text/css" if ruta.endswith(".css") else "application/javascript"

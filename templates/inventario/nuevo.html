@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titulo %}Nuevo producto{% endblock %}
+{% block contenido %}
+<form method="post" class="tarjeta p-8 max-w-3xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-4">{% csrf_token %}
+    <div class="md:col-span-3 flex justify-between items-center"><h3 class="text-2xl font-bold">Nuevo Producto</h3><a href="{% url 'inventario:lista' %}" class="text-slate-400 hover:text-slate-700 text-xl"><i class="fas fa-times"></i></a></div>
+    <div class="md:col-span-3"><label class="etiqueta">Nombre</label><input name="nombre" value="{{ datos.nombre }}" required class="campo" autofocus></div>
+    <div class="md:col-span-2"><label class="etiqueta">Compuestos</label><input name="compuestos" value="{{ datos.compuestos }}" class="campo"></div>
+    <div><label class="etiqueta">Categoría</label><input name="categoria" list="categorias" value="{{ datos.categoria }}" class="campo"><datalist id="categorias">{% for c in categorias %}<option>{{ c }}</option>{% endfor %}</datalist></div>
+    <div><label class="etiqueta">Código de barras</label><input name="codigo_barras" value="{{ datos.codigo_barras }}" class="campo" placeholder="Escanéalo aquí"></div>
+    <div><label class="etiqueta">Presentación</label><input name="presentacion" value="{{ datos.presentacion }}" class="campo" placeholder="Unidades, caja, frasco"></div>
+    <div><label class="etiqueta">Stock inicial</label><input name="stock" type="number" min="0" value="{{ datos.stock|default:0 }}" class="campo font-bold"></div>
+    <div><label class="etiqueta">Costo (Bs)</label><input name="costo" id="costo" type="number" step="0.01" min="0" value="{{ datos.costo }}" class="campo text-orange-600 font-bold">
+        <button type="button" id="sug-costo" class="hidden text-[11px] text-slate-400 mt-1 hover:text-orange-500 font-bold"></button></div>
+    <div><label class="etiqueta">P. Venta (Bs)</label><input name="precio" id="precio" type="number" step="0.01" min="0" value="{{ datos.precio }}" class="campo text-blue-600 font-bold">
+        <button type="button" id="sug-precio" class="hidden text-[11px] text-slate-400 mt-1 hover:text-blue-500 font-bold"></button></div>
+    <div><label class="etiqueta">Stock mínimo</label><input name="stock_minimo" type="number" min="0" value="{{ datos.stock_minimo|default:0 }}" class="campo"></div>
+    <div><label class="etiqueta">Lote (opcional)</label><input name="lote" value="{{ datos.lote }}" class="campo"></div>
+    <div><label class="etiqueta">Vence (opcional)</label><input name="vence" type="date" value="{{ datos.vence }}" class="campo"></div>
+    <div class="md:col-span-3 flex flex-wrap gap-6 text-sm font-bold text-slate-600">
+        <label class="flex gap-2 items-center"><input type="checkbox" name="es_servicio"> Es un servicio (consulta, suero…): no tiene stock</label>
+        <label class="flex gap-2 items-center"><input type="checkbox" name="requiere_receta"> Requiere receta</label>
+        <label class="flex gap-2 items-center"><input type="checkbox" name="controlado"> Controlado</label>
+    </div>
+    <button class="boton b-verde md:col-span-3 py-4">Guardar Producto</button>
+</form>
+{% endblock %}
+{% block final %}
+<script>
+// Sugerencias no invasivas (D-04): se aplican con un clic
+const costo = document.getElementById('costo'), precio = document.getElementById('precio'), sc = document.getElementById('sug-costo'), sp = document.getElementById('sug-precio');
+function sugerir() {
+    const c = parseFloat(costo.value), p = parseFloat(precio.value);
+    sp.classList.toggle('hidden', !(c > 0)); if (c > 0) sp.innerHTML = `<i class="fas fa-wand-magic-sparkles"></i> Sugerido: Bs ${(c * 1.35).toFixed(2)}`;
+    sc.classList.toggle('hidden', !(p > 0)); if (p > 0) sc.innerHTML = `<i class="fas fa-wand-magic-sparkles"></i> Sugerido: Bs ${(p * 0.70).toFixed(2)}`;
+}
+costo.addEventListener('input', sugerir); precio.addEventListener('input', sugerir); sugerir();
+sp.addEventListener('click', () => { precio.value = (parseFloat(costo.value) * 1.35).toFixed(2); sugerir(); });
+sc.addEventListener('click', () => { costo.value = (parseFloat(precio.value) * 0.70).toFixed(2); sugerir(); });
+</script>
+{% endblock %}

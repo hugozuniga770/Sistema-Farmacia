@@ -1,0 +1,73 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}{{ producto.nombre }}{% endblock %}
+{% block contenido %}
+<div class="space-y-6">
+    <div class="flex flex-wrap justify-between items-end gap-3">
+        <div><a href="{% url 'inventario:lista' %}" class="text-sm text-slate-500 hover:underline"><i class="fas fa-arrow-left"></i> Inventario</a>
+            <h2 class="text-3xl font-bold mt-1">{{ producto.nombre }}</h2>
+            <p class="text-slate-500">{{ producto.compuestos|default:"Sin compuestos cargados" }} · {{ producto.categoria }}{% if producto.id_legado %} · ID v1.x {{ producto.id_legado }}{% endif %}</p></div>
+        <div class="flex gap-3">
+            <div class="tarjeta px-5 py-3 text-center"><p class="etiqueta">Stock</p><p class="text-3xl font-extrabold">{% if producto.es_servicio %}—{% else %}{{ producto.stock }}{% endif %}</p></div>
+            <div class="tarjeta px-5 py-3 text-center"><p class="etiqueta">Costo</p><p class="text-3xl font-extrabold text-orange-600">{{ producto.costo|bs }}</p></div>
+            <div class="tarjeta px-5 py-3 text-center"><p class="etiqueta">Precio</p><p class="text-3xl font-extrabold text-blue-600">{{ producto.precio|bs }}</p></div>
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-3 gap-6">
+        <form method="post" class="tarjeta p-6 space-y-3 lg:col-span-2">{% csrf_token %}<input type="hidden" name="accion" value="datos">
+            <h3 class="font-bold text-lg">Datos</h3>
+            <div class="grid md:grid-cols-3 gap-3">
+                <div class="md:col-span-3"><label class="etiqueta">Nombre</label><input name="nombre" value="{{ producto.nombre }}" class="campo" {% if not es_admin %}readonly{% endif %}></div>
+                <div class="md:col-span-2"><label class="etiqueta">Compuestos</label><input name="compuestos" value="{{ producto.compuestos }}" class="campo" {% if not es_admin %}readonly{% endif %}></div>
+                <div><label class="etiqueta">Categoría</label><input name="categoria" list="cats" value="{{ producto.categoria }}" class="campo" {% if not es_admin %}readonly{% endif %}><datalist id="cats">{% for c in categorias %}<option>{{ c }}</option>{% endfor %}</datalist></div>
+                <div><label class="etiqueta">Código de barras</label><input name="codigo_barras" value="{{ producto.codigo_barras }}" class="campo" {% if not es_admin %}readonly{% endif %}></div>
+                <div><label class="etiqueta">Costo (Bs)</label><input name="costo" type="number" step="0.01" min="0" value="{{ producto.costo }}" class="campo" {% if not es_admin %}readonly{% endif %}><p class="text-[11px] text-slate-400 mt-1">Sugerido según el precio: Bs {{ costo_sugerido|bs }}</p></div>
+                <div><label class="etiqueta">Precio (Bs)</label><input name="precio" type="number" step="0.01" min="0" value="{{ producto.precio }}" class="campo" {% if not es_admin %}readonly{% endif %}><p class="text-[11px] text-slate-400 mt-1">Sugerido según el costo: Bs {{ precio_sugerido|bs }}</p></div>
+                <div><label class="etiqueta">Presentación</label><input name="presentacion" value="{{ producto.presentacion }}" class="campo" {% if not es_admin %}readonly{% endif %}></div>
+                <div><label class="etiqueta">Stock mínimo</label><input name="stock_minimo" type="number" min="0" value="{{ producto.stock_minimo }}" class="campo" {% if not es_admin %}readonly{% endif %}></div>
+            </div>
+            <div class="flex flex-wrap gap-5 text-sm font-bold text-slate-600 pt-2">
+                <label class="flex gap-2 items-center"><input type="checkbox" name="activo" {% if producto.activo %}checked{% endif %} {% if not es_admin %}disabled{% endif %}> Activo (aparece en Caja)</label>
+                <label class="flex gap-2 items-center"><input type="checkbox" name="es_servicio" {% if producto.es_servicio %}checked{% endif %} {% if not es_admin %}disabled{% endif %}> Es un servicio</label>
+                <label class="flex gap-2 items-center"><input type="checkbox" name="requiere_receta" {% if producto.requiere_receta %}checked{% endif %} {% if not es_admin %}disabled{% endif %}> Requiere receta</label>
+                <label class="flex gap-2 items-center"><input type="checkbox" name="controlado" {% if producto.controlado %}checked{% endif %} {% if not es_admin %}disabled{% endif %}> Controlado</label>
+            </div>
+            {% if es_admin %}<button class="boton b-primario">Guardar datos</button>{% endif %}
+        </form>
+
+        <div class="space-y-6">
+            {% if es_admin and not producto.es_servicio %}
+            <form method="post" class="tarjeta p-6 space-y-3">{% csrf_token %}<input type="hidden" name="accion" value="ajuste">
+                <h3 class="font-bold text-lg">Ajustar stock</h3>
+                <input name="stock" type="number" min="0" value="{{ producto.stock }}" class="campo text-xl font-bold" required>
+                <select name="motivo" class="campo">{% for m in motivos %}<option>{{ m }}</option>{% endfor %}</select>
+                <input name="motivo_otro" class="campo" placeholder="Detalle (opcional)">
+                <button class="boton b-gris w-full">Guardar ajuste</button>
+            </form>
+            <form method="post" class="tarjeta p-6 space-y-3">{% csrf_token %}<input type="hidden" name="accion" value="lote">
+                <h3 class="font-bold text-lg">Agregar lote</h3>
+                <div class="grid grid-cols-2 gap-2"><input name="numero" class="campo" placeholder="N.º de lote"><input name="cantidad" type="number" min="1" required class="campo" placeholder="Cantidad"></div>
+                <div><label class="etiqueta">Vence</label><input name="vence" type="date" class="campo"></div>
+                <label class="flex gap-2 items-center text-sm"><input type="checkbox" name="sumar" checked> Sumar al stock (ingresa mercadería nueva)</label>
+                <button class="boton b-gris w-full">Agregar lote</button>
+            </form>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="tarjeta overflow-hidden"><h3 class="font-bold text-lg p-5 pb-2">Lotes</h3>
+            <table class="tabla"><thead><tr><th>Lote</th><th>Vence</th><th class="text-right">Unidades</th></tr></thead><tbody>
+            {% for lote, estado in lotes %}<tr><td>{{ lote.numero|default:"s/n" }}</td><td class="font-bold {% if estado == 'vencido' %}text-red-600{% elif estado %}text-orange-600{% endif %}">{{ lote.vence|date:"d/m/Y"|default:"—" }}{% if estado == 'vencido' %} (vencido){% elif estado %} ({{ estado }} días){% endif %}</td><td class="text-right">{{ lote.cantidad }}</td></tr>
+            {% empty %}<tr><td colspan="3" class="text-center text-slate-400 p-6">Sin lotes cargados.</td></tr>{% endfor %}</tbody></table></div>
+        <div class="tarjeta overflow-hidden"><h3 class="font-bold text-lg p-5 pb-2">Alternativas con stock (mismos compuestos)</h3>
+            <table class="tabla"><tbody>{% for a in alternativas %}<tr class="clic" onclick="location.href='{% url 'inventario:detalle' a.pk %}'"><td class="font-bold">{{ a.nombre }}</td><td class="text-right">📦 {{ a.stock }}</td><td class="text-right">Bs {{ a.precio|bs }}</td></tr>
+            {% empty %}<tr><td class="text-center text-slate-400 p-6">No hay alternativas con stock.</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+
+    <div class="tarjeta overflow-hidden"><h3 class="font-bold text-lg p-5 pb-2">Historial de movimientos (kardex)</h3>
+        <table class="tabla"><thead><tr><th>Fecha</th><th>Tipo</th><th class="text-right">Cantidad</th><th class="text-right">Stock después</th><th>Referencia</th><th>Usuario</th></tr></thead><tbody>
+        {% for m in movimientos %}<tr><td>{{ m.momento|hora_local }}</td><td>{{ m.get_tipo_display }}</td><td class="text-right font-bold {% if m.cantidad < 0 %}text-red-600{% else %}text-emerald-600{% endif %}">{% if m.cantidad > 0 %}+{% endif %}{{ m.cantidad }}</td><td class="text-right">{{ m.stock_resultante }}</td><td>{{ m.referencia }}{% if m.motivo %} · {{ m.motivo }}{% endif %}</td><td>{{ m.usuario|default:"—" }}</td></tr>
+        {% empty %}<tr><td colspan="6" class="text-center text-slate-400 p-6">Todavía no hay movimientos registrados en el sistema nuevo.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Buscar ventas{% endblock %}
+{% block contenido %}
+<div class="max-w-5xl mx-auto space-y-6">
+    <h2 class="text-3xl font-bold">Buscar ventas</h2>
+    <form class="flex gap-3"><input name="q" value="{{ q }}" autofocus class="campo text-lg" placeholder="N.º de ticket, NIT/CI o nombre del cliente"><button class="boton b-primario">Buscar</button></form>
+    {% if q %}<div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Fecha</th><th>N.º</th><th>Cliente</th><th class="text-right">Total</th><th>Estado</th></tr></thead><tbody>
+    {% for v in ventas %}<tr class="clic" onclick="location.href='{% url 'ventas:detalle' v.pk %}'"><td>{{ v.momento|hora_local }}</td><td class="font-bold">{{ v.numero }}</td><td>{{ v.cliente_nombre }} · {{ v.cliente_nit }}</td><td class="text-right font-bold">{{ v.total|bs }}</td><td>{{ v.estado }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="text-center text-slate-400 p-8">Sin resultados.</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+</div>
+{% endblock %}

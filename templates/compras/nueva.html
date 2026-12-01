@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block titulo %}Nueva compra{% endblock %}
+{% block contenido %}
+<form method="post" class="space-y-5">{% csrf_token %}
+    <div class="flex justify-between items-end"><h2 class="text-3xl font-bold">Nueva compra</h2><a href="{% url 'compras:lista' %}" class="boton b-gris">Cancelar</a></div>
+    <div class="tarjeta p-6 grid md:grid-cols-2 gap-4">
+        <div><label class="etiqueta">Proveedor</label><input name="proveedor" list="provs" class="campo"><datalist id="provs">{% for p in proveedores %}<option>{{ p.nombre }}</option>{% endfor %}</datalist></div>
+        <div><label class="etiqueta">N.º de factura</label><input name="factura" class="campo"></div>
+    </div>
+    <div class="tarjeta overflow-visible">{% include "compras/_lineas.html" with lineas=None editable=True %}{% include "compras/_buscador.html" %}</div>
+    <button class="boton b-verde py-4 w-full">Guardar como pedido</button>
+</form>
+{% endblock %}

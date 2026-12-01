@@ -1,0 +1,130 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Inicio{% endblock %}
+{% block contenido %}
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+        <div><h2 class="text-4xl font-bold tracking-tight">Panel Financiero</h2><p class="text-slate-500 mt-2">Visión real del negocio y logística de abastecimiento.</p></div>
+        <a href="{% url 'ventas:turno' %}" class="boton {% if turno %}b-gris{% else %}b-primario{% endif %}"><i class="fas fa-cash-register"></i>
+            {% if turno %}Caja abierta desde {{ turno.abierto_en|hora_local:"%H:%M" }}{% else %}Abrir la caja{% endif %}</a>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div class="tarjeta p-7 relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-6 opacity-10"><i class="fas fa-wallet text-6xl text-blue-500"></i></div>
+            <p class="text-sm font-bold uppercase tracking-wider text-slate-400">Ganancia de hoy (confirmada)</p>
+            <div class="mt-4 flex items-end gap-2 text-blue-600"><span class="text-2xl font-bold">Bs</span><span class="text-5xl font-extrabold tracking-tight" id="ganancia-hoy">{{ hoy.ganancia|bs }}</span></div>
+            <p class="mt-3 text-sm text-slate-500">{{ hoy.ventas }} ventas por Bs {{ hoy.total|bs }}{% if hoy.sin_costo %} · <span class="text-amber-600 font-bold">Bs {{ hoy.sin_costo|bs }} vendidos sin costo cargado</span>{% endif %}</p>
+        </div>
+        <div class="bg-amber-50 rounded-3xl p-7 border border-amber-200 relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-6 opacity-10"><i class="fas fa-piggy-bank text-6xl text-amber-500"></i></div>
+            <p class="text-sm font-bold uppercase tracking-wider text-amber-700">Fondo Re-compra</p>
+            <div class="mt-4 flex items-end gap-2 text-amber-600"><span class="text-2xl font-bold">Bs</span><span class="text-5xl font-extrabold tracking-tight">{{ fondo_total|default:0|bs }}</span></div>
+            <p class="mt-3 text-sm text-amber-700/80 font-medium">Separado en caja para reponer lo vendido.</p>
+        </div>
+        <div class="tarjeta p-7">
+            <p class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3">Alertas</p>
+            <div class="space-y-2 text-sm">
+                <a href="?pestana=avisos" class="flex justify-between hover:text-red-600"><span><i class="fas fa-bell text-red-500 w-5"></i> Avisos de precio</span><b>{{ avisos|length }}</b></a>
+                <a href="?pestana=vencer" class="flex justify-between hover:text-orange-600"><span><i class="fas fa-hourglass-half text-orange-500 w-5"></i> Por vencer (90 días)</span><b>{{ por_vencer|length }}</b></a>
+                <a href="?pestana=minimo" class="flex justify-between hover:text-purple-600"><span><i class="fas fa-arrow-down-short-wide text-purple-500 w-5"></i> Bajo el mínimo</span><b>{{ bajo_minimo|length }}</b></a>
+                <a href="{% url 'inventario:costos' %}" class="flex justify-between hover:text-amber-600"><span><i class="fas fa-tags text-amber-500 w-5"></i> Completar costos</span><i class="fas fa-chevron-right text-slate-300"></i></a>
+            </div>
+        </div>
+    </div>
+
+    <div class="tarjeta flex flex-col min-h-[450px] overflow-hidden">
+        <div class="flex border-b border-slate-100 overflow-x-auto scrollbar-hide">
+            {% for clave, nombre, icono, color, n in pestanas %}
+            <a href="?pestana={{ clave }}" class="flex-1 py-4 px-4 font-bold flex justify-center items-center gap-2 whitespace-nowrap {% if pestana == clave %}text-{{ color }}-600 border-b-4 border-{{ color }}-500 bg-{{ color }}-50/30{% else %}text-slate-400 hover:bg-slate-50{% endif %}">
+                <i class="fas {{ icono }}"></i> {{ nombre }} {% if n %}<span class="bg-{{ color }}-500 text-white text-xs px-2 py-0.5 rounded-full">{{ n }}</span>{% endif %}</a>
+            {% endfor %}
+        </div>
+        <div class="flex-1 p-6 bg-slate-50">
+        {% if pestana == "comprar" %}
+            {% if por_comprar %}
+            {% if user.es_administrador %}
+            <form method="post" action="{% url 'compras:desde_a_comprar' %}" class="flex flex-wrap gap-2 mb-4 items-center justify-end">{% csrf_token %}
+                <input name="proveedor" class="campo !w-64" placeholder="Proveedor (opcional)">
+                <button class="boton b-azul"><i class="fas fa-truck"></i> Crear pedido con toda la lista</button>
+            </form>
+            {% endif %}
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                {% for item in por_comprar %}
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between gap-3 hover:border-amber-300">
+                    <div class="min-w-0">
+                        <a href="{% url 'inventario:detalle' item.producto_id %}" class="font-bold text-lg hover:underline">{{ item.producto.nombre }}</a>
+                        <div class="flex flex-wrap gap-4 mt-2 text-sm text-slate-500">
+                            <span>Reponer: <strong class="text-slate-800 bg-slate-100 px-2 py-1 rounded-lg">{{ item.cantidad }} un.</strong></span>
+                            <span>Presupuesto: <strong class="text-amber-600">Bs {{ item.fondo|bs }}</strong></span>
+                            <span>Stock: {{ item.producto.stock }}</span>
+                        </div>
+                    </div>
+                    <form method="post" action="{% url 'ventas:marcar_comprado' item.pk %}">{% csrf_token %}
+                        <button class="bg-emerald-100 text-emerald-700 hover:bg-emerald-600 hover:text-white w-12 h-12 rounded-xl font-bold text-xl" title="Marcar como comprado y subir stock"><i class="fas fa-check"></i></button>
+                    </form>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="h-full flex flex-col items-center justify-center text-slate-400 py-16"><i class="fas fa-box-open text-6xl mb-4 opacity-30"></i><p class="font-bold text-lg">Inventario estable</p><p class="text-sm">No hay medicamentos pendientes de re-compra.</p></div>
+            {% endif %}
+
+        {% elif pestana == "avisos" %}
+            {% if avisos %}
+            <div class="space-y-3">
+                {% for aviso in avisos %}
+                <div class="bg-red-50/50 p-5 rounded-2xl border border-red-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div class="flex items-center gap-4">
+                        <div class="bg-red-100 text-red-500 w-10 h-10 rounded-full flex items-center justify-center shrink-0"><i class="fas fa-exclamation-triangle"></i></div>
+                        <div>
+                            <p class="text-sm">Vendiste <strong>{{ aviso.producto.nombre }}</strong> a <strong>Bs {{ aviso.precio_vendido|bs }}</strong> (registrado: Bs {{ aviso.producto.precio|bs }}).
+                            {% if aviso.veces > 1 %}<span class="ml-1 text-xs font-bold text-red-500 bg-red-100 px-2 py-0.5 rounded-full">{{ aviso.veces }} ventas</span>{% endif %}</p>
+                            <p class="text-xs text-red-400 mt-1 font-bold">Sugerencia: actualiza su costo de compra base.</p>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-2 items-end">
+                        {% if user.es_administrador %}
+                        <form method="post" action="{% url 'ventas:resolver_aviso' aviso.pk %}" class="flex gap-2 items-end" data-sugerir>{% csrf_token %}
+                            <div><label class="etiqueta">Costo</label><input name="costo" type="number" step="0.01" min="0" required class="campo !w-28" value="{% if aviso.producto.costo %}{{ aviso.producto.costo }}{% endif %}" data-costo></div>
+                            <div><label class="etiqueta">Precio</label><input name="precio" type="number" step="0.01" min="0" required class="campo !w-28 text-blue-600 font-bold" value="{{ aviso.precio_vendido }}" data-precio></div>
+                            <button class="boton b-rojo">Guardar</button>
+                        </form>
+                        {% endif %}
+                        <form method="post" action="{% url 'ventas:ignorar_aviso' aviso.pk %}">{% csrf_token %}<button class="boton b-gris">Ignorar</button></form>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="h-full flex flex-col items-center justify-center text-slate-400 py-16"><i class="fas fa-shield-halved text-6xl mb-4 opacity-30"></i><p class="font-bold text-lg">Precios sincronizados</p><p class="text-sm">No hay conflictos de precio.</p></div>
+            {% endif %}
+
+        {% elif pestana == "vencer" %}
+            {% if por_vencer %}
+            <table class="tabla bg-white rounded-2xl overflow-hidden"><thead><tr><th>Producto</th><th>Lote</th><th>Vence</th><th class="text-right">Unidades</th></tr></thead><tbody>
+            {% for lote in por_vencer %}<tr><td><a class="font-bold hover:underline" href="{% url 'inventario:detalle' lote.producto_id %}">{{ lote.producto.nombre }}</a></td><td>{{ lote.numero|default:"s/n" }}</td>
+                <td class="font-bold {% if lote.vence < hoy_fecha %}text-red-600{% else %}text-orange-600{% endif %}">{{ lote.vence|date:"d/m/Y" }}{% if lote.vence < hoy_fecha %} (vencido){% endif %}</td><td class="text-right">{{ lote.cantidad }}</td></tr>{% endfor %}
+            </tbody></table>
+            {% else %}<div class="text-center text-slate-400 py-16"><i class="fas fa-calendar-check text-6xl mb-4 opacity-30"></i><p class="font-bold">Nada vence en los próximos 90 días</p><p class="text-sm">Los vencimientos se cargan al recibir compras o desde cada producto.</p></div>{% endif %}
+
+        {% elif pestana == "minimo" %}
+            {% if user.es_administrador %}<form method="post" action="{% url 'inventario:minimos' %}" class="mb-4 text-right">{% csrf_token %}<button class="boton b-gris"><i class="fas fa-calculator"></i> Calcular mínimos según lo vendido</button></form>{% endif %}
+            {% if bajo_minimo %}
+            <table class="tabla bg-white rounded-2xl overflow-hidden"><thead><tr><th>Producto</th><th class="text-right">Stock</th><th class="text-right">Mínimo</th></tr></thead><tbody>
+            {% for p in bajo_minimo %}<tr><td><a class="font-bold hover:underline" href="{% url 'inventario:detalle' p.pk %}">{{ p.nombre }}</a></td><td class="text-right text-red-600 font-bold">{{ p.stock }}</td><td class="text-right">{{ p.stock_minimo }}</td></tr>{% endfor %}
+            </tbody></table>
+            {% else %}<div class="text-center text-slate-400 py-16"><i class="fas fa-circle-check text-6xl mb-4 opacity-30"></i><p class="font-bold">Ningún producto está bajo su mínimo</p></div>{% endif %}
+        {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+{% block final %}
+<script>
+// Precio sugerido = costo × 1,35 (D-04), como en la v1.x
+document.querySelectorAll('[data-sugerir]').forEach(f => {
+    const c = f.querySelector('[data-costo]'), p = f.querySelector('[data-precio]');
+    c.addEventListener('input', () => { const v = parseFloat(c.value); if (v > 0) p.value = (v * 1.35).toFixed(2); });
+});
+</script>
+{% endblock %}

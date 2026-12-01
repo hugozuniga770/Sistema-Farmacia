@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Compras{% endblock %}
+{% block contenido %}
+<div class="space-y-5">
+    <div class="flex flex-wrap justify-between items-end gap-3"><div><h2 class="text-3xl font-bold">Compras</h2><p class="text-slate-500">Pedidos a proveedores y recepción de mercadería: sube el stock, actualiza costos y carga lotes con vencimiento.</p></div>
+        <div class="flex gap-2"><form method="post" action="{% url 'compras:desde_a_comprar' %}" class="flex gap-2">{% csrf_token %}<input name="proveedor" list="provs" class="campo !w-52" placeholder="Proveedor"><button class="boton b-azul"><i class="fas fa-cart-shopping"></i> Pedido desde «A Comprar»</button></form>
+            <a href="{% url 'compras:nueva' %}" class="boton b-verde"><i class="fas fa-plus"></i> Nueva compra</a></div></div>
+    <datalist id="provs">{% for p in proveedores %}<option>{{ p.nombre }}</option>{% endfor %}</datalist>
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>N.º</th><th>Fecha</th><th>Proveedor</th><th>Factura</th><th class="text-right">Total</th><th>Estado</th></tr></thead><tbody>
+    {% for c in compras %}<tr class="clic" onclick="location.href='{% url 'compras:detalle' c.pk %}'"><td class="font-bold">{{ c.pk }}</td><td>{{ c.creada|hora_local:"%d/%m/%Y" }}</td><td>{{ c.proveedor|default:"—" }}</td><td>{{ c.factura|default:"—" }}</td><td class="text-right font-bold">Bs {{ c.total|bs }}</td>
+        <td><span class="px-3 py-1 rounded-full text-xs font-bold {% if c.estado == 'recibida' %}bg-emerald-100 text-emerald-700{% else %}bg-amber-100 text-amber-700{% endif %}">{{ c.get_estado_display }}</span></td></tr>
+    {% empty %}<tr><td colspan="6" class="text-center p-10 text-slate-400">Todavía no hay compras.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block titulo %}{{ FARMACIA.nombre }}{% endblock %} · {{ FARMACIA.nombre }}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="{% static 'farmacia.css' %}" rel="stylesheet">
+    {% block cabeza %}{% endblock %}
+</head>
+<body class="bg-slate-100 text-slate-800">
+{% if user.is_authenticated %}
+<header class="bg-slate-900 text-white px-4 py-3 flex justify-between items-center shadow-lg no-print gap-4">
+    <a href="{% url 'inicio' %}" class="flex items-center gap-3 shrink-0">
+        <div class="bg-green-500 rounded-xl px-3 py-2 font-bold text-sm shadow-md">SB</div>
+        <div class="hidden lg:block">
+            <div class="font-bold text-lg leading-none tracking-tight">{{ FARMACIA.nombre }}</div>
+            <div class="text-xs text-slate-400 mt-1">ERP Financiero · {{ VERSION }}</div>
+        </div>
+    </a>
+    <nav class="flex gap-1.5 overflow-x-auto scrollbar-hide">
+        {% with r=request.resolver_match %}
+        {% if user.es_administrador %}<a href="{% url 'inicio' %}" class="nav {% if r.url_name == 'inicio' %}nav-activo{% endif %}"><i class="fas fa-house"></i><span>INICIO</span></a>{% endif %}
+        <a href="{% url 'ventas:caja' %}" class="nav {% if r.url_name == 'caja' or r.url_name == 'turno' %}nav-activo{% endif %}"><i class="fas fa-cash-register"></i><span>CAJA</span></a>
+        {% if not user.es_administrador %}<a href="{% url 'ventas:buscar' %}" class="nav {% if r.url_name == 'buscar' or r.url_name == 'detalle' or r.url_name == 'ticket' %}nav-activo{% endif %}"><i class="fas fa-receipt"></i><span>TICKETS</span></a>{% endif %}
+        {% if user.es_administrador %}<a href="{% url 'inventario:lista' %}" class="nav {% if r.app_name == 'inventario' %}nav-activo{% endif %}"><i class="fas fa-boxes"></i><span>INVENTARIO</span></a>
+        <a href="{% url 'compras:lista' %}" class="nav {% if r.app_name == 'compras' %}nav-activo{% endif %}"><i class="fas fa-truck"></i><span>COMPRAS</span></a>
+        <a href="{% url 'clientes:lista' %}" class="nav {% if r.app_name == 'clientes' %}nav-activo{% endif %}"><i class="fas fa-user-group"></i><span>CLIENTES</span></a>
+        <a href="{% url 'reportes:reportes' %}" class="nav {% if r.app_name == 'reportes' %}nav-activo{% endif %}"><i class="fas fa-chart-pie"></i><span>REPORTES</span></a>
+        <a href="{% url 'respaldo:sistema' %}" class="nav nav-especial {% if r.app_name == 'respaldo' %}nav-activo-especial{% endif %}"><i class="fas fa-server"></i><span>SISTEMA</span></a>{% endif %}
+        {% endwith %}
+    </nav>
+    <div class="flex items-center gap-2 shrink-0">
+        <span class="text-sm text-slate-300 hidden md:inline"><i class="fas {% if user.es_dueno %}fa-crown text-amber-400{% else %}fa-user-circle{% endif %}"></i> {{ user.nombre|default:user.username }} · {{ user.get_rol_display }}</span>
+        <form method="post" action="{% url 'cuentas:salir' %}">{% csrf_token %}<button class="nav" title="Salir"><i class="fas fa-right-from-bracket"></i></button></form>
+    </div>
+</header>
+{% endif %}
+{% if messages %}
+<div class="fixed bottom-4 right-4 z-[200] space-y-2 max-w-md no-print" id="mensajes">
+    {% for m in messages %}
+    <div class="toast-in rounded-2xl px-5 py-4 shadow-xl font-bold text-sm flex gap-3 items-start {% if m.tags == 'error' %}bg-red-600 text-white{% elif m.tags == 'success' %}bg-emerald-600 text-white{% else %}bg-slate-800 text-white{% endif %}">
+        <i class="fas {% if m.tags == 'error' %}fa-triangle-exclamation{% elif m.tags == 'success' %}fa-check{% else %}fa-circle-info{% endif %} mt-0.5"></i>
+        <span class="flex-1">{{ m }}</span>
+        <button onclick="this.parentElement.remove()" class="opacity-70 hover:opacity-100"><i class="fas fa-times"></i></button>
+    </div>
+    {% endfor %}
+</div>
+<script>setTimeout(() => document.querySelectorAll('#mensajes > div').forEach(d => { if (!d.matches(':hover')) d.remove(); }), 9000);</script>
+{% endif %}
+<main class="{% block clase_main %}max-w-7xl mx-auto p-4 md:p-8{% endblock %}">
+{% block contenido %}{% endblock %}
+</main>
+{% block final %}{% endblock %}
+</body>
+</html>

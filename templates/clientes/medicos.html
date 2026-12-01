@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Médicos{% endblock %}
+{% block contenido %}
+<div class="max-w-4xl mx-auto space-y-5">
+    <div><h2 class="text-3xl font-bold">Médicos del consultorio</h2><p class="text-slate-500">En la caja, cada servicio (consulta, suero, ecografía) puede llevar su médico. La comisión se calcula sola y sale en Reportes → Médicos.</p></div>
+    <form method="post" class="tarjeta p-6 grid md:grid-cols-5 gap-3 items-end">{% csrf_token %}
+        <div class="md:col-span-2"><label class="etiqueta">Nombre</label><input name="nombre" required class="campo"></div>
+        <div><label class="etiqueta">Especialidad</label><input name="especialidad" class="campo"></div>
+        <div><label class="etiqueta">Comisión %</label><input name="comision" type="number" step="0.5" min="0" max="100" value="0" class="campo"></div>
+        <input type="hidden" name="activo" value="on"><button class="boton b-verde">Agregar</button></form>
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Nombre</th><th>Especialidad</th><th>Comisión %</th><th>Activo</th><th></th></tr></thead><tbody>
+    {% for m in medicos %}<tr><form method="post">{% csrf_token %}<input type="hidden" name="id" value="{{ m.pk }}">
+        <td><input name="nombre" value="{{ m.nombre }}" class="campo !py-1"></td><td><input name="especialidad" value="{{ m.especialidad }}" class="campo !py-1"></td>
+        <td><input name="comision" type="number" step="0.5" min="0" max="100" value="{{ m.comision }}" class="campo !py-1 !w-24"></td><td><input type="checkbox" name="activo" {% if m.activo %}checked{% endif %}></td>
+        <td><button class="boton b-gris !py-1.5 text-sm">Guardar</button></td></form></tr>
+    {% empty %}<tr><td colspan="5" class="text-center p-8 text-slate-400">Agrega a los médicos que atienden en el consultorio.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

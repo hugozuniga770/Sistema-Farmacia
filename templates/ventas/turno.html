@@ -1,0 +1,49 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Turno de caja{% endblock %}
+{% block contenido %}
+<div class="max-w-4xl mx-auto space-y-6">
+    <div class="flex justify-between items-end"><div><h2 class="text-4xl font-bold tracking-tight">Turno de caja</h2><p class="text-slate-500 mt-2">Apertura, movimientos y cierre con arqueo.</p></div>
+        <a href="{% url 'ventas:caja' %}" class="boton b-gris"><i class="fas fa-arrow-left"></i> Caja</a></div>
+    {% if not turno %}
+    <form method="post" class="tarjeta p-8 space-y-4">{% csrf_token %}<input type="hidden" name="accion" value="abrir">
+        <h3 class="text-2xl font-bold">La caja está cerrada</h3><p class="text-slate-500">¿Con cuánto efectivo empiezas?</p>
+        <div class="flex gap-3"><input name="monto" type="number" step="0.5" min="0" value="0" required class="campo !w-48 text-2xl font-bold"><button class="boton b-primario">Abrir caja</button></div>
+    </form>
+    {% else %}
+    <div class="grid md:grid-cols-4 gap-4">
+        <div class="tarjeta p-5"><p class="etiqueta">Abierta</p><p class="font-bold">{{ turno.abierto_en|hora_local:"%d/%m %H:%M" }}</p><p class="text-sm text-slate-500">{{ turno.abierto_por }}</p></div>
+        <div class="tarjeta p-5"><p class="etiqueta">Monto inicial</p><p class="text-2xl font-extrabold">Bs {{ turno.monto_inicial|bs }}</p></div>
+        <div class="tarjeta p-5"><p class="etiqueta">Ventas</p><p class="text-2xl font-extrabold">{{ resumen.ventas }}</p>{% if es_admin %}<p class="text-sm text-slate-500">Bs {{ resumen.total|bs }}</p>{% endif %}</div>
+        {% if es_admin %}<div class="bg-emerald-50 border border-emerald-200 rounded-3xl p-5"><p class="etiqueta !text-emerald-700">Debería haber en efectivo</p><p class="text-3xl font-extrabold text-emerald-700">Bs {{ resumen.esperado|bs }}</p></div>
+        {% else %}<div class="tarjeta p-5"><p class="etiqueta">Cuadre</p><p class="text-sm text-slate-500">Al cerrar, cuenta el efectivo: el administrador ve si cuadra.</p></div>{% endif %}
+    </div>
+    <div class="tarjeta p-6 grid md:grid-cols-2 gap-6">
+        {% if es_admin %}<div class="space-y-2 text-sm">
+            <h4 class="font-bold text-lg mb-2">Cómo se calcula</h4>
+            <div class="flex justify-between"><span>Monto inicial</span><b>Bs {{ turno.monto_inicial|bs }}</b></div>
+            <div class="flex justify-between"><span>+ Ventas en efectivo</span><b>Bs {{ resumen.por_metodo.Efectivo|bs }}</b></div>
+            <div class="flex justify-between"><span>+ Ingresos</span><b>Bs {{ resumen.ingresos|bs }}</b></div>
+            <div class="flex justify-between"><span>− Retiros</span><b>Bs {{ resumen.retiros|bs }}</b></div>
+            <div class="flex justify-between"><span>− Devoluciones en efectivo</span><b>Bs {{ resumen.devoluciones_efectivo|bs }}</b></div>
+            <div class="flex justify-between text-slate-400 pt-2 border-t"><span>QR (no entra a la caja)</span><span>Bs {{ resumen.por_metodo.QR|bs }}</span></div>
+            <div class="flex justify-between text-slate-400"><span>Tarjeta (no entra a la caja)</span><span>Bs {{ resumen.por_metodo.Tarjeta|bs }}</span></div>
+        </div>{% else %}<div class="text-sm text-slate-500"><h4 class="font-bold text-lg mb-2 text-slate-800">Tu turno</h4>Abriste con Bs {{ turno.monto_inicial|bs }}. Anota aquí el efectivo que sale o entra de la caja sin ser una venta.</div>{% endif %}
+        <form method="post" class="space-y-3">{% csrf_token %}
+            <h4 class="font-bold text-lg">Ingreso o retiro de efectivo</h4>
+            <div class="flex gap-2"><select name="accion" class="campo !w-36"><option value="retiro">Retiro</option><option value="ingreso">Ingreso</option></select>
+                <input name="monto" type="number" step="0.5" min="0.5" required class="campo" placeholder="Bs"></div>
+            <input name="motivo" required class="campo" placeholder="Motivo (ej: pago a proveedor, cambio)">
+            <button class="boton b-gris w-full">Anotar</button>
+        </form>
+    </div>
+    {% if movimientos %}<div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Hora</th><th>Tipo</th><th>Motivo</th><th class="text-right">Bs</th></tr></thead><tbody>
+        {% for m in movimientos %}<tr><td>{{ m.momento|hora_local:"%H:%M" }}</td><td>{{ m.get_tipo_display }}</td><td>{{ m.motivo }}</td><td class="text-right font-bold">{{ m.monto|bs }}</td></tr>{% endfor %}
+    </tbody></table></div>{% endif %}
+    <form method="post" class="bg-slate-900 text-white rounded-3xl p-8 space-y-4" onsubmit="return confirm('¿Cerrar la caja?')">{% csrf_token %}<input type="hidden" name="accion" value="cerrar">
+        <h3 class="text-2xl font-bold">Cerrar la caja</h3><p class="text-slate-300 text-sm">Cuenta el efectivo y escribe cuánto hay. El sistema calcula la diferencia.</p>
+        <div class="flex gap-3 flex-wrap"><input name="contado" type="number" step="0.1" min="0" required class="campo !w-48 text-2xl font-bold text-slate-900" placeholder="Contado">
+            <input name="notas" class="campo flex-1 text-slate-900" placeholder="Notas (opcional)"><button class="boton b-rojo">Cerrar caja</button></div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

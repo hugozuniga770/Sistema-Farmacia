@@ -1,0 +1,114 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Reportes{% endblock %}
+{% block contenido %}
+<div class="space-y-6">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+        <div><h2 class="text-4xl font-bold tracking-tight">Reportes de Venta</h2><p class="text-slate-500 mt-2">Exportación a Excel y auditoría de transacciones.</p></div>
+        <form class="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="vista" value="{{ vista }}">
+            <div class="flex items-center gap-2 bg-white px-4 py-2 rounded-2xl shadow-sm border"><span class="text-sm font-bold text-slate-500">MES:</span>
+                <input type="month" name="mes" value="{{ mes }}" onchange="this.form.submit()" class="bg-transparent font-bold outline-none cursor-pointer"></div>
+            <a href="{% url 'reportes:exportar' %}?mes={{ mes }}" class="boton b-verde"><i class="fas fa-file-excel"></i> Excel resumen</a>
+            <a href="{% url 'reportes:exportar' %}?mes={{ mes }}&tipo=detallado" class="boton b-verde"><i class="fas fa-file-excel"></i> Excel detallado</a>
+        </form>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-5">
+        <div class="tarjeta p-6"><p class="text-sm font-bold uppercase tracking-wider text-slate-400">Ingreso mensual</p>
+            <div class="mt-3 flex items-end gap-2 text-emerald-700"><span class="text-xl font-bold">Bs</span><span class="text-4xl font-extrabold">{{ resumen.bruto|bs }}</span></div>
+            <p class="text-xs text-slate-500 mt-2">{{ resumen.ventas }} ventas · promedio Bs {{ resumen.promedio|bs }}{% if resumen.anuladas %} · {{ resumen.anuladas }} anuladas{% endif %}</p></div>
+        <div class="tarjeta p-6"><p class="text-sm font-bold uppercase tracking-wider text-slate-400">Ganancia confirmada</p>
+            <div class="mt-3 flex items-end gap-2 text-blue-700"><span class="text-xl font-bold">Bs</span><span class="text-4xl font-extrabold">{{ resumen.ganancia|bs }}</span></div>
+            <p class="text-xs text-slate-500 mt-2">Servicios (menos comisión) y productos con costo cargado.</p></div>
+        <div class="bg-amber-50 border border-amber-200 rounded-3xl p-6"><p class="text-sm font-bold uppercase tracking-wider text-amber-700">Vendido sin costo</p>
+            <div class="mt-3 flex items-end gap-2 text-amber-700"><span class="text-xl font-bold">Bs</span><span class="text-4xl font-extrabold">{{ resumen.sin_costo|bs }}</span></div>
+            <p class="text-xs text-amber-700 mt-2">Su ganancia no se conoce. <a class="underline font-bold" href="{% url 'inventario:costos' %}">Completar costos</a></p></div>
+        <div class="tarjeta p-6"><p class="text-sm font-bold uppercase tracking-wider text-slate-400 mb-3">Métodos de pago</p>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between"><span><i class="fas fa-money-bill-wave text-emerald-500 w-5"></i> Efectivo</span><b>Bs {{ resumen.por_metodo.Efectivo|bs }}</b></div>
+                <div class="flex justify-between"><span><i class="fas fa-qrcode text-blue-500 w-5"></i> QR</span><b>Bs {{ resumen.por_metodo.QR|bs }}</b></div>
+                <div class="flex justify-between"><span><i class="fas fa-credit-card text-purple-500 w-5"></i> Tarjeta</span><b>Bs {{ resumen.por_metodo.Tarjeta|bs }}</b></div>
+                {% if resumen.descuentos or resumen.devuelto %}<div class="flex justify-between text-slate-400 pt-1 border-t"><span>Descuentos / devoluciones</span><span>{{ resumen.descuentos|bs }} / {{ resumen.devuelto|bs }}</span></div>{% endif %}
+            </div></div>
+    </div>
+
+    <div class="flex gap-2 overflow-x-auto scrollbar-hide">{% for clave, nombre in vistas %}
+        <a href="?vista={{ clave }}&mes={{ mes }}" class="px-4 py-2 rounded-xl text-sm font-bold border whitespace-nowrap {% if vista == clave %}bg-slate-800 text-white{% else %}bg-white text-slate-600{% endif %}">{{ nombre }}</a>{% endfor %}
+        <a href="{% url 'ventas:buscar' %}" class="px-4 py-2 rounded-xl text-sm font-bold border whitespace-nowrap bg-white text-slate-600"><i class="fas fa-search"></i> Buscar venta</a></div>
+
+    {% if vista == "resumen" %}
+    <div class="tarjeta overflow-hidden">
+        <div class="p-6 border-b flex justify-between items-center"><h3 class="text-2xl font-bold">Desglose operativo por día</h3><span class="px-4 py-2 rounded-full bg-slate-100 text-slate-600 text-sm font-bold">{{ dias|length }} días activos</span></div>
+        <table class="tabla"><thead><tr><th>Día</th><th class="text-right">Ingreso</th><th class="text-right">Ganancia confirmada</th><th class="text-right">Sin costo</th><th class="text-right">Ventas</th></tr></thead><tbody>
+        {% for d in dias %}<tr class="clic {% if dia == d.fecha %}bg-teal-50{% endif %}" onclick="location.href='?vista=resumen&mes={{ mes }}&dia={{ d.fecha|date:'Y-m-d' }}#dia'"><td class="font-bold">{{ d.fecha|date:"l j \d\e F"|capfirst }}</td><td class="text-right text-emerald-700 font-bold">Bs {{ d.bruto|bs }}</td><td class="text-right text-blue-700 font-bold">Bs {{ d.ganancia|bs }}</td><td class="text-right text-amber-600">{{ d.sin_costo|bs }}</td><td class="text-right text-slate-500 font-bold">{{ d.ventas }}{% if d.anuladas %} <span class="text-red-400">+{{ d.anuladas }} anul.</span>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="5" class="p-10 text-center text-slate-400"><i class="fas fa-calendar-times text-4xl mb-3"></i><p class="font-bold">No hay ventas registradas.</p></td></tr>{% endfor %}</tbody></table>
+    </div>
+    {% if dia %}
+    <div class="tarjeta overflow-hidden" id="dia"><div class="p-6 border-b"><h3 class="text-2xl font-bold">Transacciones: {{ dia|date:"l j \d\e F" }}</h3></div>
+        <table class="tabla"><thead><tr><th>Hora</th><th>Ticket</th><th class="text-center">Tipo</th><th class="text-center">Pago</th><th class="text-right">Items</th><th class="text-right">Total</th><th>Cajero</th><th class="text-center">Estado</th></tr></thead><tbody>
+        {% for v in ventas_dia %}<tr class="clic" onclick="location.href='{% url 'ventas:detalle' v.pk %}'"><td class="font-mono">{{ v.momento|hora_local:"%H:%M:%S" }}</td><td class="font-bold">{{ v.numero }}</td><td class="text-center text-xs font-bold">{{ v.documento }}</td><td class="text-center text-xs font-bold">{{ v.metodo_pago }}</td>
+            <td class="text-right">{{ v.lineas.all|length }}</td><td class="text-right text-emerald-700 font-bold">Bs {{ v.total_neto|bs }}</td><td class="text-xs">{{ v.usuario|default:"—" }}</td>
+            <td class="text-center"><span class="px-3 py-1 rounded-full text-xs font-bold {% if v.estado == 'Anulada' %}bg-red-100 text-red-700{% else %}bg-emerald-100 text-emerald-700{% endif %}">{{ v.estado }}</span></td></tr>{% endfor %}
+        </tbody></table></div>
+    {% endif %}
+
+    {% elif vista == "graficos" %}
+    <div class="grid lg:grid-cols-2 gap-6">
+        <div class="tarjeta p-6"><h3 class="font-bold text-lg mb-4">Ventas por hora</h3>
+            <div class="flex items-end gap-1 h-48">{% for h in horas %}<div class="flex-1 flex flex-col items-center justify-end h-full" title="{{ h.etiqueta }}:00 · {{ h.ventas }} ventas · Bs {{ h.bruto|bs }}">
+                <span class="text-[9px] text-slate-500">{% if h.ventas %}{{ h.ventas }}{% endif %}</span><div class="barra w-full" style="height: {{ h.ventas|porcentaje:max_horas }}%"></div><span class="text-[9px] text-slate-400 mt-1">{{ h.etiqueta }}</span></div>{% endfor %}</div></div>
+        <div class="tarjeta p-6"><h3 class="font-bold text-lg mb-4">Ventas por día de la semana</h3>
+            <div class="flex items-end gap-3 h-48">{% for s in semana %}<div class="flex-1 flex flex-col items-center justify-end h-full" title="{{ s.ventas }} ventas · Bs {{ s.bruto|bs }}">
+                <span class="text-xs text-slate-500">{{ s.ventas }}</span><div class="barra w-full" style="height: {{ s.ventas|porcentaje:max_semana }}%"></div><span class="text-xs text-slate-400 mt-1">{{ s.etiqueta }}</span></div>{% endfor %}</div></div>
+        <div class="tarjeta p-6 lg:col-span-2"><h3 class="font-bold text-lg mb-4">Ingreso por día del mes</h3>
+            <div class="flex items-end gap-1 h-56">{% for d in dias_graf %}<div class="flex-1 flex flex-col items-center justify-end h-full" title="{{ d.fecha|date:'d/m' }} · Bs {{ d.bruto|bs }} · {{ d.ventas }} ventas">
+                <div class="barra w-full" style="height: {{ d.bruto|porcentaje:max_dias }}%"></div><span class="text-[9px] text-slate-400 mt-1">{{ d.fecha|date:"j" }}</span></div>{% empty %}<p class="text-slate-400">Sin ventas este mes.</p>{% endfor %}</div></div>
+    </div>
+
+    {% elif vista == "ranking" %}
+    <div class="flex gap-2 text-sm">
+        <a href="?vista=ranking&mes={{ mes }}&orden=por_ingreso" class="px-3 py-1.5 rounded-lg font-bold border {% if orden == 'por_ingreso' %}bg-teal-600 text-white{% else %}bg-white{% endif %}">Por ingreso</a>
+        <a href="?vista=ranking&mes={{ mes }}&orden=por_unidades" class="px-3 py-1.5 rounded-lg font-bold border {% if orden == 'por_unidades' %}bg-teal-600 text-white{% else %}bg-white{% endif %}">Por unidades</a>
+        <a href="?vista=ranking&mes={{ mes }}&orden=por_ganancia" class="px-3 py-1.5 rounded-lg font-bold border {% if orden == 'por_ganancia' %}bg-teal-600 text-white{% else %}bg-white{% endif %}">Por ganancia</a>
+        <span class="ml-auto text-slate-500">Servicios Bs {{ ranking.servicios|bs }} · Productos Bs {{ ranking.productos|bs }}</span></div>
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>#</th><th>Producto o servicio</th><th class="text-right">Unidades</th><th class="text-right">Ingreso</th><th class="text-right">Ganancia confirmada</th><th class="text-right">Sin costo</th></tr></thead><tbody>
+    {% for f in ranking|get:orden %}<tr><td class="text-slate-400">{{ forloop.counter }}</td><td class="font-bold">{% if f.producto_id %}<a class="hover:underline" href="{% url 'inventario:detalle' f.producto_id %}">{{ f.nombre }}</a>{% else %}{{ f.nombre }}{% endif %}{% if f.es_servicio %} <span class="chip bg-sky-50 text-sky-700 border-sky-100">Servicio</span>{% endif %}</td>
+        <td class="text-right">{{ f.unidades }}</td><td class="text-right font-bold">{{ f.ingreso|bs }}</td><td class="text-right text-blue-700">{{ f.ganancia|bs }}</td><td class="text-right text-amber-600">{% if f.sin_costo %}{{ f.sin_costo|bs }}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="6" class="text-center p-8 text-slate-400">Sin ventas este mes.</td></tr>{% endfor %}</tbody></table></div>
+
+    {% elif vista == "meses" %}
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Mes</th><th class="w-1/3"></th><th class="text-right">Ingreso</th><th class="text-right">Ganancia confirmada</th><th class="text-right">Sin costo</th><th class="text-right">Ventas</th><th class="text-right">Promedio</th></tr></thead><tbody>
+    {% for m in meses %}<tr class="clic" onclick="location.href='?vista=resumen&mes={{ m.mes|date:'Y-m' }}'"><td class="font-bold">{{ m.mes|date:"F Y"|capfirst }}</td><td><div class="barra h-3 !rounded-full" style="width: {{ m.bruto|porcentaje:max_meses }}%"></div></td>
+        <td class="text-right font-bold text-emerald-700">{{ m.bruto|bs }}</td><td class="text-right text-blue-700">{{ m.ganancia|bs }}</td><td class="text-right text-amber-600">{{ m.sin_costo|bs }}</td><td class="text-right">{{ m.ventas }}</td><td class="text-right">{{ m.promedio|bs }}</td></tr>{% endfor %}
+    </tbody></table></div>
+
+    {% elif vista == "medicos" %}
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Médico</th><th class="text-right">Comisión %</th><th class="text-right">Servicios</th><th class="text-right">Ingreso</th><th class="text-right">Comisión a pagar</th></tr></thead><tbody>
+    {% for m in medicos %}<tr><td class="font-bold">{{ m.medico }}</td><td class="text-right">{{ m.porcentaje }}</td><td class="text-right">{{ m.servicios }}</td><td class="text-right">{{ m.ingreso|bs }}</td><td class="text-right font-bold">{{ m.comision|bs }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="text-center p-8 text-slate-400">Sin servicios con médico este mes. Los médicos se cargan en Clientes → Médicos y se eligen en la caja.</td></tr>{% endfor %}</tbody></table></div>
+
+    {% elif vista == "inventario" %}
+    <div class="grid md:grid-cols-3 gap-5">
+        <div class="tarjeta p-6"><p class="etiqueta">Valor del inventario a costo</p><p class="text-4xl font-extrabold">Bs {{ valor.valor|default:0|bs }}</p></div>
+        <div class="tarjeta p-6"><p class="etiqueta">Productos con stock</p><p class="text-4xl font-extrabold">{{ valor.productos }}</p><p class="text-sm text-slate-500">{{ valor.unidades|default:0 }} unidades</p></div>
+        <div class="bg-amber-50 border border-amber-200 rounded-3xl p-6"><p class="etiqueta !text-amber-700">Con stock pero sin costo</p><p class="text-4xl font-extrabold text-amber-700">{{ valor.sin_costo }}</p><p class="text-sm text-amber-700">No suman al valor.</p></div>
+    </div>
+    <div class="tarjeta overflow-hidden"><h3 class="font-bold text-lg p-5 pb-2">Con stock y sin ventas en 90 días</h3><table class="tabla"><thead><tr><th>Producto</th><th class="text-right">Stock</th><th class="text-right">Valor a costo</th><th>Última venta</th></tr></thead><tbody>
+    {% for p in sin_movimiento %}<tr><td class="font-bold"><a class="hover:underline" href="{% url 'inventario:detalle' p.pk %}">{{ p.nombre }}</a></td><td class="text-right">{{ p.stock }}</td><td class="text-right">{{ p.costo|por:p.stock|bs }}</td><td>{{ p.ultima|hora_local:"%d/%m/%Y"|default:"nunca" }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-center p-8 text-slate-400">Todo lo que tiene stock se vendió en los últimos 90 días.</td></tr>{% endfor %}</tbody></table></div>
+
+    {% elif vista == "turnos" %}
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Abierto</th><th>Cerrado</th><th>Por</th><th class="text-right">Inicial</th><th class="text-right">Esperado</th><th class="text-right">Contado</th><th class="text-right">Diferencia</th></tr></thead><tbody>
+    {% for t in turnos %}<tr><td>{{ t.abierto_en|hora_local }}</td><td>{% if t.cerrado_en %}{{ t.cerrado_en|hora_local }}{% else %}<span class="text-emerald-600 font-bold">Abierto</span>{% endif %}</td><td>{{ t.abierto_por }}{% if t.cerrado_por and t.cerrado_por != t.abierto_por %} / {{ t.cerrado_por }}{% endif %}</td>
+        <td class="text-right">{{ t.monto_inicial|bs }}</td><td class="text-right">{% if t.cerrado_en %}{{ t.esperado|bs }}{% endif %}</td><td class="text-right">{% if t.cerrado_en %}{{ t.contado|bs }}{% endif %}</td>
+        <td class="text-right font-bold {% if t.diferencia < 0 %}text-red-600{% elif t.diferencia > 0 %}text-amber-600{% else %}text-emerald-600{% endif %}">{% if t.cerrado_en %}{{ t.diferencia|bs }}{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="7" class="text-center p-8 text-slate-400">Todavía no hay turnos.</td></tr>{% endfor %}</tbody></table></div>
+
+    {% elif vista == "auditoria" %}
+    <form class="flex gap-3"><input type="hidden" name="vista" value="auditoria"><input name="q" value="{{ q }}" class="campo" placeholder="Buscar acción, detalle o usuario"><button class="boton b-primario">Buscar</button></form>
+    <div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead><tbody>
+    {% for r in registros %}<tr><td class="whitespace-nowrap">{{ r.momento|hora_local }}</td><td>{{ r.usuario|default:"sistema" }}</td><td class="font-bold">{{ r.accion }}</td><td class="text-xs">{{ r.detalle }}</td></tr>
+    {% empty %}<tr><td colspan="4" class="text-center p-8 text-slate-400">Sin registros.</td></tr>{% endfor %}</tbody></table></div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}{{ cliente.nombre }}{% endblock %}
+{% block contenido %}
+<div class="space-y-6">
+    <div><a href="{% url 'clientes:lista' %}" class="text-sm text-slate-500 hover:underline"><i class="fas fa-arrow-left"></i> Clientes</a><h2 class="text-3xl font-bold mt-1">{{ cliente.nombre }}</h2><p class="text-slate-500">NIT/CI {{ cliente.nit }} · cliente desde {{ cliente.creado|hora_local:"%d/%m/%Y" }}</p></div>
+    <div class="grid lg:grid-cols-3 gap-6">
+        <form method="post" class="tarjeta p-6 space-y-3">{% csrf_token %}<h3 class="font-bold text-lg">Ficha</h3>
+            <div><label class="etiqueta">Nombre</label><input name="nombre" value="{{ cliente.nombre }}" class="campo" required></div>
+            <div><label class="etiqueta">Teléfono</label><input name="telefono" value="{{ cliente.telefono }}" class="campo"></div>
+            <div><label class="etiqueta">Notas</label><textarea name="notas" rows="4" class="campo" placeholder="Preferencias, datos de contacto. Sin diagnósticos ni datos clínicos.">{{ cliente.notas }}</textarea></div>
+            <button class="boton b-primario w-full">Guardar</button></form>
+        <div class="tarjeta overflow-hidden lg:col-span-2"><h3 class="font-bold text-lg p-5 pb-2">Servicios recibidos (consultas, sueros, curaciones)</h3>
+            <table class="tabla"><thead><tr><th>Fecha</th><th>Servicio</th><th>Médico</th><th class="text-right">Bs</th></tr></thead><tbody>
+            {% for v, l in servicios %}<tr><td>{{ v.momento|hora_local:"%d/%m/%Y" }}</td><td class="font-bold">{{ l.nombre }}</td><td>{{ l.medico|default:"—" }}</td><td class="text-right">{{ l.total|bs }}</td></tr>
+            {% empty %}<tr><td colspan="4" class="text-center p-6 text-slate-400">Sin servicios.</td></tr>{% endfor %}</tbody></table></div>
+    </div>
+    <div class="tarjeta overflow-hidden"><h3 class="font-bold text-lg p-5 pb-2">Compras</h3>
+        <table class="tabla"><thead><tr><th>Fecha</th><th>N.º</th><th>Productos</th><th class="text-right">Total</th><th>Estado</th></tr></thead><tbody>
+        {% for v in ventas %}<tr class="clic" onclick="location.href='{% url 'ventas:detalle' v.pk %}'"><td>{{ v.momento|hora_local }}</td><td class="font-bold">{{ v.numero }}</td><td class="text-xs">{% for l in v.lineas.all %}{{ l.cantidad }}× {{ l.nombre }}{% if not forloop.last %} · {% endif %}{% endfor %}</td><td class="text-right font-bold">{{ v.total|bs }}</td><td>{{ v.estado }}</td></tr>
+        {% empty %}<tr><td colspan="5" class="text-center p-6 text-slate-400">Sin compras.</td></tr>{% endfor %}</tbody></table></div>
+</div>
+{% endblock %}

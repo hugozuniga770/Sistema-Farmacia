@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% load formato %}
+{% block titulo %}Inventario{% endblock %}
+{% block contenido %}
+<div class="space-y-5">
+    <div class="tarjeta p-6 flex flex-col lg:flex-row justify-between lg:items-center gap-4">
+        <div><h2 class="text-3xl font-bold">Base de Datos</h2><p class="text-slate-400 text-sm mt-1">Gestión de stock y precios{% if es_admin %} · toca una celda, cámbiala y sal del campo para guardar{% endif %}</p></div>
+        <div class="flex gap-2 flex-wrap">
+            {% if es_admin %}<a href="{% url 'inventario:nuevo' %}" class="boton b-verde"><i class="fas fa-plus"></i> Nuevo Producto</a>
+            <a href="{% url 'inventario:conteo' %}" class="boton b-gris"><i class="fas fa-clipboard-check"></i> Conteo</a>
+            <a href="{% url 'inventario:precios' %}" class="boton b-gris"><i class="fas fa-file-import"></i> Lista de precios</a>{% endif %}
+            <a href="{% url 'inventario:vencimientos' %}" class="boton b-gris"><i class="fas fa-hourglass-half"></i> Vencimientos</a>
+            <a href="{% url 'inventario:exportar' %}" class="boton b-gris"><i class="fas fa-file-excel text-green-600"></i> Excel</a>
+        </div>
+    </div>
+    <form class="flex flex-wrap gap-3 items-center">
+        <div class="relative flex-1 min-w-[240px]"><i class="fas fa-search absolute left-4 top-3.5 text-gray-400"></i>
+            <input name="q" value="{{ q }}" class="campo !pl-10" placeholder="Buscar por nombre, compuesto o código..." autofocus></div>
+        <select name="cat" class="campo !w-56" onchange="this.form.submit()"><option value="">Todas las categorías</option>{% for c in categorias %}<option {% if c == cat %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+        <input type="hidden" name="filtro" value="{{ filtro }}">
+        <button class="boton b-primario">Buscar</button>
+    </form>
+    <div class="flex gap-2 overflow-x-auto scrollbar-hide">{% for clave, nombre in filtros %}
+        <a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&filtro={{ clave }}" class="px-4 py-2 rounded-xl text-sm font-bold border whitespace-nowrap {% if filtro == clave %}bg-teal-600 text-white{% else %}bg-white text-slate-600{% endif %}">{{ nombre }}</a>{% endfor %}</div>
+
+    <div class="tarjeta overflow-x-auto">
+        <table class="tabla" id="tabla-inventario">
+            <thead class="sticky top-0"><tr><th>Nombre del Producto</th><th>Compuestos</th><th class="text-center w-24">Stock</th><th class="text-right text-orange-600 w-32">Costo (Bs)</th><th class="text-right text-blue-600 w-32">Venta (Bs)</th><th class="w-10"></th></tr></thead>
+            <tbody>
+            {% for p in productos %}
+            <tr data-id="{{ p.pk }}" class="hover:bg-slate-50">
+                <td class="!py-1"><input data-campo="nombre" value="{{ p.nombre }}" class="editable input-chill w-full bg-transparent p-2 rounded focus:bg-white focus:ring-2 ring-blue-100 outline-none font-bold" {% if not es_admin %}readonly{% endif %}>
+                    <div class="flex gap-1 px-2">{% if p.es_servicio %}<span class="chip bg-sky-50 text-sky-700 border-sky-100">Servicio</span>{% endif %}{% if p.requiere_receta or p.controlado %}<span class="chip bg-amber-50 text-amber-700 border-amber-200">{% if p.controlado %}Controlado{% else %}Receta{% endif %}</span>{% endif %}{% if not p.activo %}<span class="chip bg-slate-50 text-slate-400 border-slate-200">Inactivo</span>{% endif %}{% if p.stock_minimo and p.stock < p.stock_minimo %}<span class="chip bg-purple-50 text-purple-700 border-purple-200">Bajo mínimo ({{ p.stock_minimo }})</span>{% endif %}<span class="text-[10px] text-slate-400 self-center">{{ p.categoria }}</span></div></td>
+                <td class="!py-1"><input data-campo="compuestos" value="{{ p.compuestos }}" placeholder="-" class="editable input-chill w-full bg-transparent p-2 rounded focus:bg-white focus:ring-2 ring-purple-100 outline-none text-purple-600 text-xs font-medium" {% if not es_admin %}readonly{% endif %}></td>
+                <td class="!py-1"><input data-campo="stock" type="number" min="0" value="{{ p.stock }}" class="editable input-chill w-full text-center bg-slate-100/50 p-2 rounded focus:bg-white focus:ring-2 ring-slate-200 outline-none font-bold" {% if not es_admin or p.es_servicio %}readonly{% endif %}></td>
+                <td class="!py-1"><input data-campo="costo" type="number" step="0.5" min="0" value="{{ p.costo }}" class="editable input-chill w-full text-right bg-orange-50/50 p-2 rounded focus:bg-white focus:ring-2 ring-orange-200 outline-none font-mono text-orange-700 font-bold" {% if not es_admin %}readonly{% endif %}></td>
+                <td class="!py-1"><input data-campo="precio" type="number" step="0.5" min="0" value="{{ p.precio }}" class="editable input-chill w-full text-right bg-blue-50/50 p-2 rounded focus:bg-white focus:ring-2 ring-blue-200 outline-none font-bold text-blue-700 text-base" {% if not es_admin %}readonly{% endif %}></td>
+                <td><a href="{% url 'inventario:detalle' p.pk %}" class="text-slate-400 hover:text-teal-600 p-2" title="Lotes, historial y más"><i class="fas fa-ellipsis"></i></a></td>
+            </tr>
+            {% empty %}<tr><td colspan="6" class="text-center p-10 text-slate-400">No hay productos con ese filtro.</td></tr>{% endfor %}
+            </tbody>
+        </table>
+        {% if hay_mas %}<div class="p-4 text-center"><a href="?q={{ q|urlencode }}&cat={{ cat|urlencode }}&filtro={{ filtro }}&mas={{ siguiente }}" class="boton b-gris">Mostrar más</a></div>{% endif %}
+    </div>
+</div>
+{% endblock %}
+{% block final %}
+<script>
+// Guarda al salir del campo o con Enter, como la v1.x (FAR-RF-13). El stock se guarda como ajuste en el historial.
+const csrf = "{{ csrf_token }}";
+document.querySelectorAll('.editable:not([readonly])').forEach(input => {
+    input.dataset.original = input.value;
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); if (e.key === 'Escape') { input.value = input.dataset.original; input.blur(); } });
+    input.addEventListener('blur', async () => {
+        if (input.value === input.dataset.original) return;
+        const id = input.closest('tr').dataset.id;
+        input.classList.add('opacity-50');
+        try {
+            const r = await fetch(`/inventario/${id}/editar/`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf },
+                                                             body: JSON.stringify({ campo: input.dataset.campo, valor: input.value }) });
+            const datos = await r.json();
+            if (!r.ok) { alert(datos.causa || 'No se pudo guardar.'); input.value = input.dataset.original; }
+            else { input.dataset.original = input.value; input.classList.add('ring-2', 'ring-emerald-300'); setTimeout(() => input.classList.remove('ring-2', 'ring-emerald-300'), 800); }
+        } catch { alert('Sin conexión: no se guardó.'); input.value = input.dataset.original; }
+        input.classList.remove('opacity-50');
+    });
+});
+</script>
+{% endblock %}

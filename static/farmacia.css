@@ -1,0 +1,46 @@
+/* Estilos propios del Sistema Farmacia (lo demás es Tailwind, como en la v1.x) */
+body { font-family: 'Segoe UI', 'Roboto', sans-serif; }
+.nav { display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-radius: .75rem; font-weight: 700; font-size: .85rem;
+       background: #1e293b; color: #cbd5e1; white-space: nowrap; transition: all .2s; }
+.nav:hover { background: #334155; color: #fff; }
+.nav span { display: none; }
+@media (min-width: 768px) { .nav span { display: inline; } }
+.nav-activo { background: #14b8a6; color: #fff; box-shadow: 0 10px 15px -3px rgba(0,0,0,.2); transform: translateY(-2px); }
+.nav-activo-especial { background: #6366f1; color: #fff; box-shadow: 0 10px 15px -3px rgba(0,0,0,.2); transform: translateY(-2px); }
+.tarjeta { background: #fff; border-radius: 1.5rem; border: 1px solid #e2e8f0; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.etiqueta { display: block; font-size: .75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .05em; margin-bottom: .25rem; }
+.campo { width: 100%; border: 2px solid #e2e8f0; border-radius: .75rem; padding: .6rem .9rem; outline: none; background: #fff; }
+.campo:focus { border-color: #14b8a6; box-shadow: 0 0 0 4px #f0fdfa; }
+.boton { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; padding: .7rem 1.25rem; border-radius: .9rem; font-weight: 700;
+         transition: all .15s; }
+.boton:disabled { opacity: .5; cursor: not-allowed; }
+.b-primario { background: #0d9488; color: #fff; } .b-primario:hover { background: #0f766e; }
+.b-azul { background: #2563eb; color: #fff; } .b-azul:hover { background: #1d4ed8; }
+.b-rojo { background: #dc2626; color: #fff; } .b-rojo:hover { background: #b91c1c; }
+.b-gris { background: #f1f5f9; color: #475569; } .b-gris:hover { background: #e2e8f0; }
+.b-verde { background: #059669; color: #fff; } .b-verde:hover { background: #047857; }
+.tabla { width: 100%; font-size: .875rem; text-align: left; }
+.tabla th { padding: .75rem 1rem; font-weight: 700; color: #64748b; background: #f8fafc; white-space: nowrap; }
+.tabla td { padding: .65rem 1rem; border-top: 1px solid #f1f5f9; vertical-align: middle; }
+.tabla tr.clic:hover td { background: #f8fafc; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; gap: .25rem; padding: .15rem .55rem; border-radius: .5rem; font-size: .72rem; font-weight: 700; border: 1px solid; }
+.input-chill:focus { transform: scale(1.01); box-shadow: 0 4px 6px -1px rgba(0,0,0,.1); }
+.loader { border: 4px solid #f3f3f3; border-top: 4px solid #10b981; border-radius: 50%; width: 40px; height: 40px; animation: spin 1s linear infinite; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.scrollbar-hide::-webkit-scrollbar { display: none; } .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+.toast-in { animation: toastIn .25s ease-out; }
+@keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+kbd { font-family: ui-monospace, monospace; font-size: 10px; background: #e2e8f0; color: #334155; border-radius: 4px; padding: 1px 5px; border-bottom: 2px solid #cbd5e1; }
+.barra { background: linear-gradient(180deg, #14b8a6, #0d9488); border-radius: .4rem .4rem 0 0; min-height: 2px; }
+
+/* Impresión del ticket: las mismas reglas de la v1.x, ajustadas a la impresora térmica de 58 mm (no cambiar sin probar) */
+@media print {
+    @page { margin: 0; size: 58mm auto; }
+    body, html { margin: 0; padding: 0; background: white; height: 100%; width: 100%; overflow: visible; }
+    .no-print { display: none !important; }
+    main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+    #ticket-print-area { display: block !important; position: absolute; left: 0; top: 0; width: 48mm !important; margin-left: 0mm; padding-right: 2mm; font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; font-size: 10px; line-height: 1.4; color: black; overflow: visible; box-shadow: none !important; background: white !important; }
+    #ticket-print-area table { width: 100% !important; }
+    * { color: black !important; background: transparent !important; box-shadow: none !important; }
+    .prod-name { white-space: pre-wrap !important; word-wrap: break-word !important; }
+}

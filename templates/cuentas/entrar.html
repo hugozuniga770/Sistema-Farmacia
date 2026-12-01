@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titulo %}Entrar{% endblock %}
+{% block clase_main %}min-h-screen flex items-center justify-center p-4 bg-slate-900{% endblock %}
+{% block contenido %}
+<form method="post" class="bg-white p-8 rounded-3xl shadow-2xl max-w-md w-full space-y-5">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ siguiente }}">
+    <div class="flex items-center gap-4">
+        <div class="bg-green-500 text-white rounded-xl px-3 py-2 font-bold shadow-md">SB</div>
+        <div><h1 class="text-2xl font-bold">{{ FARMACIA.nombre }}</h1><p class="text-slate-500 text-sm">Entra con tu usuario</p></div>
+    </div>
+    <div><label class="etiqueta" for="usuario">Usuario</label><input id="usuario" name="usuario" class="campo text-lg" autofocus autocomplete="username" required></div>
+    <div><label class="etiqueta" for="contrasena">Contraseña</label><input id="contrasena" type="password" name="contrasena" class="campo text-lg" autocomplete="current-password" required></div>
+    {% if error %}<p class="text-red-600 font-bold text-sm text-center">{{ error }}</p>{% endif %}
+    <button class="boton b-primario w-full py-4 text-lg">Entrar</button>
+</form>
+{% endblock %}
