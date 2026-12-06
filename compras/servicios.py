@@ -1,4 +1,5 @@
 """Servicios de compras: pedido desde «A Comprar» y recepción con costos reales, lotes y vencimientos."""
+import re
 from datetime import date
 
 from django.db import transaction
@@ -6,7 +7,8 @@ from django.db import transaction
 from comun import tiempo
 from comun.dinero import CERO, bs, entero
 from comun.rechazos import NoExiste, Rechazo
-from cuentas.reglas import verificar_es_administrador
+from comun.texto import normalizar
+from cuentas.reglas import verificar_es_administrador, verificar_puede_cargar_compras
 from cuentas.servicios import registrar
 from inventario import servicios as inventario
 from inventario.models import Lote, Movimiento, Producto
@@ -40,8 +42,9 @@ def pedido_desde_a_comprar(usuario, proveedor_nombre="", ahora=None):
 
 @transaction.atomic
 def crear_compra(usuario, proveedor_nombre, factura, lineas, ahora=None):
-    """Compra cargada a mano: lineas = [{producto_id, cantidad, costo, lote, vence}]. Queda como pedido hasta recibirla."""
-    verificar_es_administrador(usuario)
+    """Compra cargada a mano: lineas = [{producto_id, cantidad, costo, lote, vence}]. Queda como pedido hasta recibirla.
+    La carga la cajera o un administrador (D-24)."""
+    verificar_puede_cargar_compras(usuario)
     compra = Compra.objects.create(proveedor=proveedor_por_nombre(proveedor_nombre), factura=(factura or "").strip()[:60],
                                    creada=ahora or tiempo.ahora(), usuario=usuario)
     _guardar_lineas(compra, lineas)
@@ -84,8 +87,10 @@ def _guardar_lineas(compra, lineas):
 
 @transaction.atomic
 def recibir(usuario, compra_id, lineas=None, factura="", actualizar_precio=False, ahora=None):
-    """Sube el stock, crea los lotes, actualiza el costo y descuenta «A Comprar» (P-30)."""
-    verificar_es_administrador(usuario)
+    """Sube el stock, crea los lotes, actualiza el costo y descuenta «A Comprar» (P-30).
+    La cajera también recibe (D-24), pero solo un administrador decide subir precios de venta."""
+    verificar_puede_cargar_compras(usuario)
+    actualizar_precio = actualizar_precio and getattr(usuario, "es_administrador", False)
     ahora = ahora or tiempo.ahora()
     compra = Compra.objects.select_for_update().filter(pk=compra_id).first()
     if not compra:
@@ -105,6 +110,10 @@ def recibir(usuario, compra_id, lineas=None, factura="", actualizar_precio=False
             cambios.append("costo")
             if actualizar_precio:
                 producto.precio = max(producto.precio, inventario.reglas.precio_sugerido(linea.costo))
+                cambios.append("precio")
+        if producto.precio <= 0 and linea.costo > 0:  # producto sin precio (p. ej. recién creado): el sugerido, costo × 1,35
+            producto.precio = inventario.reglas.precio_sugerido(linea.costo)
+            if "precio" not in cambios:
                 cambios.append("precio")
         if not producto.activo:
             producto.activo = True
@@ -130,7 +139,7 @@ def recibir(usuario, compra_id, lineas=None, factura="", actualizar_precio=False
 
 @transaction.atomic
 def borrar_pedido(usuario, compra_id):
-    verificar_es_administrador(usuario)
+    verificar_puede_cargar_compras(usuario)
     compra = Compra.objects.filter(pk=compra_id).first()
     if not compra:
         raise NoExiste("La compra no existe.")
@@ -138,3 +147,27 @@ def borrar_pedido(usuario, compra_id):
         raise Rechazo("Una compra recibida no se borra: ya movió el stock.")
     compra.delete()
     registrar(usuario, "borrar_pedido", str(compra_id))
+
+
+@transaction.atomic
+def producto_nuevo(usuario, datos):
+    """Un producto que llega en una factura y no está en el catálogo (D-24). Nace sin stock: lo sube la compra al recibirla.
+    Si no se le pone precio, al recibir toma el sugerido (costo × 1,35)."""
+    verificar_puede_cargar_compras(usuario)
+    nombre = re.sub(r"\s+", " ", (datos.get("nombre") or "")).strip().upper()[:255]
+    if len(nombre) < 3:
+        raise Rechazo("Escribe el nombre del producto, como sale en la factura.")
+    clave = normalizar(nombre)
+    parecido = next((p for p in Producto.objects.filter(busqueda__startswith=clave) if normalizar(p.nombre) == clave), None)
+    if parecido:
+        raise Rechazo(f"«{parecido.nombre}» ya existe: búscalo en la lista.")
+    precio = bs(datos.get("precio") or 0, None)
+    if precio is None or precio < 0:
+        raise Rechazo("El precio de venta no es válido.")
+    producto = Producto.objects.create(
+        nombre=nombre, presentacion=(datos.get("presentacion") or "").strip()[:100], compuestos=(datos.get("compuestos") or "").strip()[:500],
+        codigo_barras=(datos.get("codigo_barras") or "").strip()[:64], categoria=inventario.reglas.categoria_canonica(datos.get("categoria") or "General"),
+        precio=precio, costo=CERO, stock=0, requiere_receta=bool(datos.get("requiere_receta")), controlado=bool(datos.get("controlado")),
+    )
+    registrar(usuario, "crear_producto_desde_compra", producto.nombre)
+    return producto

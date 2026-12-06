@@ -12,7 +12,7 @@ from .conftest import PIN, producto, vender
 
 def test_pin_incorrecto_no_anula(cajero, admin, turno, paracetamol):
     venta = vender(cajero, [(paracetamol, 2)])
-    with pytest.raises(Rechazo, match="PIN incorrecto"):
+    with pytest.raises(Rechazo, match="PIN o código incorrecto"):
         caja.anular(cajero, venta.pk, "0000")
     venta.refresh_from_db()
     assert venta.estado == Venta.Estado.COMPLETADA

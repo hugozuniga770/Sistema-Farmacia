@@ -36,7 +36,7 @@
         <div class="p-5 border-t grid md:grid-cols-4 gap-3 items-end bg-slate-50">
             <div class="md:col-span-2"><label class="etiqueta">Motivo de la devolución</label><input name="motivo" required class="campo"></div>
             <div><label class="etiqueta">Se devuelve en</label><select name="metodo" class="campo"><option>Efectivo</option><option>QR</option><option>Tarjeta</option></select></div>
-            <div><label class="etiqueta">PIN de administrador</label><input name="pin" type="password" inputmode="numeric" maxlength="4" required class="campo text-center tracking-[0.5em] font-bold"></div>
+            <div><label class="etiqueta">PIN o código del administrador</label><input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required class="campo text-center tracking-[0.4em] font-bold"></div>
             <button class="boton b-gris md:col-span-4"><i class="fas fa-rotate-left"></i> Devolver lo marcado</button>
         </div>
         {% endif %}
@@ -46,9 +46,9 @@
 
     {% if venta.estado != 'Anulada' %}
     <form method="post" action="{% url 'ventas:anular' venta.pk %}" class="bg-red-50 border-2 border-red-200 rounded-3xl p-6 grid md:grid-cols-4 gap-3 items-end">{% csrf_token %}
-        <div class="md:col-span-4"><h4 class="font-bold text-red-800 text-lg"><i class="fas fa-rotate-left"></i> Anular venta</h4><p class="text-sm text-red-600">Devuelve al stock lo que salió y lo descuenta de «A Comprar». Pide el PIN de un administrador.</p></div>
+        <div class="md:col-span-4"><h4 class="font-bold text-red-800 text-lg"><i class="fas fa-rotate-left"></i> Anular venta</h4><p class="text-sm text-red-600">Devuelve al stock lo que salió y lo descuenta de «A Comprar». Pide el PIN o el código temporal de un administrador.</p></div>
         <div class="md:col-span-2"><label class="etiqueta">Motivo</label><input name="motivo" class="campo"></div>
-        <div><label class="etiqueta">PIN</label><input name="pin" type="password" inputmode="numeric" maxlength="4" required class="campo text-center tracking-[0.5em] font-bold"></div>
+        <div><label class="etiqueta">PIN o código</label><input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required class="campo text-center tracking-[0.4em] font-bold"></div>
         <button class="boton b-rojo">Anular Venta</button>
     </form>
     {% endif %}

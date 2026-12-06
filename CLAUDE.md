@@ -25,8 +25,8 @@ los datos en el navegador, v1.1) está en `legado/` como plan B sin internet. En
    tiene que seguir haciéndose igual o más rápido.
 3. **`respaldo/legado.py` tiene que seguir leyendo los respaldos de la v1.0 y la v1.1**, y el respaldo que exporta la
    v2.0 tiene que poder abrirlo `legado/Farmacia.html` (plan B). Formato en `documentacion/03-arquitectura.md` §7.
-4. **Perfiles (D-18):** cajero (solo caja; lo grande con el PIN de un administrador; nunca ve costos, ganancias ni el
-   cuadre), administrador o gerente (todo el negocio; solo cuentas de cajeros) y dueño (todo). Chequea el permiso en
+4. **Perfiles (D-18, D-23, D-24):** cajero (caja, tickets y compras; lo grande con el PIN o el código temporal de un
+   administrador; nunca ve costos del catálogo, ganancias ni el cuadre), administrador o gerente (todo el negocio; solo cuentas de cajeros) y dueño (todo). Chequea el permiso en
    la vista **y** en el servicio.
 5. **La impresión no se toca sin probarla.** Las reglas `@media print` de `static/farmacia.css` y los 48 mm de
    `#ticket-print-area` están ajustados a la impresora térmica de 58 mm de la farmacia.

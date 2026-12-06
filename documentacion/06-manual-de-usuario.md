@@ -18,8 +18,8 @@ Abre la dirección del sistema, escribe tu usuario y contraseña. Lo que ves dep
 
 | Perfil | Ve |
 | :-- | :-- |
-| **Cajero** | CAJA y TICKETS |
-| **Administrador / Gerente** | INICIO, CAJA, INVENTARIO, COMPRAS, CLIENTES, REPORTES y SISTEMA |
+| **Cajero** | CAJA, TICKETS y COMPRAS |
+| **Administrador / Gerente** | INICIO, CAJA, TICKETS, INVENTARIO, COMPRAS, CLIENTES, REPORTES, CÓDIGO y SISTEMA |
 | 👑 **Dueño** | Todo, más perfiles de administradores, copias de seguridad y zona de peligro |
 
 Para salir, el botón de la puerta arriba a la derecha.
@@ -36,7 +36,16 @@ Para salir, el botón de la puerta arriba a la derecha.
 8. **Descuento:** escribe el monto y el motivo.
 9. **Cobrar:** **F4** o el botón azul. Si hay medicamentos con receta, pide médico y número (y CI si es controlado). Se abre el ticket: **IMPRIMIR**, y **Nueva venta** para seguir.
 
-**Necesita autorización:** si un cajero da más del 10 % de descuento o baja un precio, aparece «Autorización»: un administrador escribe su PIN y la venta se cobra. Queda registrado quién autorizó.
+**Necesita autorización:** si un cajero da más del 10 % de descuento o baja un precio, aparece «Autorización»: escribe el **PIN de un administrador** o el **código de 6 cifras** que te mandó, y la venta se cobra. Queda registrado quién autorizó.
+
+### Código temporal (administrador)
+
+Para que la cajera devuelva, anule o dé un descuento grande sin que vayas a la farmacia:
+1. Entra al sistema desde tu teléfono. El código está arriba en **INICIO** (o en **CÓDIGO**).
+2. Toca **Compartir código** y elige WhatsApp o lo que uses. Si tu teléfono no muestra el menú de compartir, el texto se copia: pégalo en el chat.
+3. La cajera lo escribe donde le pide el PIN.
+
+El código sirve **una sola vez** y vence hoy a las 23:59. Cuando se usa, en tu pantalla aparece otro (recarga la página). Si lo mandaste a quien no debías, toca **Cambiar código** y el anterior deja de servir. Abajo ves los últimos códigos usados: cuándo, quién y para qué.
 
 **Atajos:** F2 buscar · Enter agregar · F4 cobrar · F8 otro servicio · Esc limpiar o cerrar.
 
@@ -44,16 +53,26 @@ Para salir, el botón de la puerta arriba a la derecha.
 
 ### Turno de caja
 
-**CAJA → Caja abierta** (arriba a la derecha):
+**CAJA → Caja abierta** o el botón **Cerrar caja** (arriba a la derecha):
 - **Ingreso o retiro:** efectivo que entra o sale sin ser una venta (pago a un proveedor, cambio), con motivo.
-- **Cerrar la caja:** cuenta el efectivo y escribe cuánto hay. El administrador ve lo esperado y la diferencia; el cajero no (cierre a ciegas).
+- **Ventas de este turno:** la lista de tickets del turno. Revísala antes de cerrar; si algo no está bien, ábrelo y corrígelo.
+- **Cerrar la caja (al irte):** cuenta el efectivo y escribe el total. Si quieres, abre **Ayuda para contar** y escribe cuántos billetes y monedas hay de cada uno: suma sola y copia el total. El administrador ve lo esperado y la diferencia; el cajero no (cierre a ciegas). El último cierre aparece en el INICIO del administrador, y todos en REPORTES → Cierres de caja.
 
 ## 3. TICKETS: reimprimir, devolver, anular
 
-Busca por número de ticket, NIT o nombre del cliente. En la venta:
+Al entrar ves los tickets de **hoy** con lo que se llevó cada cliente. Con las flechas o el calendario ves otro día. El buscador busca en todos los días por número de ticket, NIT/CI, nombre del cliente o **producto** (por ejemplo «amoxicilina», si el cliente no tiene el ticket). En la venta:
 - **Reimprimir.**
-- **Devolver:** marca cuántas unidades de cada línea, el motivo, cómo se devuelve el dinero y el **PIN de un administrador**. Lo que salió del stock vuelve. Si se devuelve todo, la venta queda anulada.
-- **Anular venta:** con el PIN de un administrador. Devuelve al stock lo que salió y lo saca de «A Comprar».
+- **Devolver:** marca cuántas unidades de cada línea, el motivo, cómo se devuelve el dinero y el **PIN o el código** de un administrador. Lo que salió del stock vuelve. Si se devuelve todo, la venta queda anulada.
+- **Anular venta:** con el PIN o el código de un administrador. Devuelve al stock lo que salió y lo saca de «A Comprar».
+
+## 3 bis. COMPRAS (cajera y administrador)
+
+1. **Nueva compra:** proveedor y número de factura.
+2. En «Agregar producto» busca cada producto de la factura y escribe **cantidad, costo unitario, lote y vencimiento** tal como salen en la factura.
+3. Si el producto no está en la lista, escribe el nombre como sale en la factura y elige **Crear producto nuevo**: presentación, código y precio son opcionales. Sin precio, al recibir toma el sugerido (costo × 1,35); el administrador puede cambiarlo en INVENTARIO.
+4. **Guardar como pedido** y luego **Recibir mercadería**: sube el stock, actualiza los costos y carga los lotes con vencimiento.
+
+Si la factura trae un descuento general (por ejemplo 3 %), escribe el costo ya con el descuento para que la ganancia salga real. La cajera no puede subir precios de venta al recibir; el administrador sí (casilla «subir el precio al sugerido»).
 
 ## 4. INICIO (administrador)
 

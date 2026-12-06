@@ -13,6 +13,8 @@ CREDENCIALES_INCORRECTAS = "Usuario o contraseña incorrectos."
 SOLO_ADMINISTRADOR = "Solo el administrador puede hacer esto."
 SOLO_DUENO = "Solo el dueño puede hacer esto."
 PIN_INCORRECTO = "PIN incorrecto."
+CLAVE_INCORRECTA = "PIN o código incorrecto, ya usado o vencido. Pide al administrador un código nuevo."
+DEMASIADOS_INTENTOS_DE_AUTORIZAR = "Demasiados intentos con un PIN o código equivocado. Espera 15 minutos o pide ayuda al administrador."
 
 
 def verificar_no_bloqueado(intentos_recientes):
@@ -30,6 +32,12 @@ def verificar_es_administrador(usuario):
         raise SinPermiso(SOLO_ADMINISTRADOR)
 
 
+def verificar_puede_cargar_compras(usuario):
+    """La cajera carga y recibe las facturas de compra; un administrador o el dueño también (D-24)."""
+    if not (getattr(usuario, "is_authenticated", False) and getattr(usuario, "is_active", False)):
+        raise SinPermiso("Entra con tu usuario para cargar compras.")
+
+
 def verificar_es_dueno(usuario):
     if not getattr(usuario, "es_dueno", False):
         raise SinPermiso(SOLO_DUENO)
@@ -44,6 +52,26 @@ def verificar_puede_gestionar(actor, rol_de_la_cuenta):
     if getattr(actor, "es_administrador", False):
         raise SinPermiso("Las cuentas de administradores y dueños solo las maneja el dueño.")
     raise SinPermiso(SOLO_ADMINISTRADOR)
+
+
+def verificar_puede_autorizar(usuario):
+    """Solo un administrador o el dueño tienen código temporal para autorizar a la cajera (D-23)."""
+    verificar_es_administrador(usuario)
+
+
+def es_codigo_temporal(clave):
+    """6 cifras = código temporal; 4 cifras = PIN (D-23)."""
+    return bool(re.fullmatch(r"\d{6}", str(clave or "").strip()))
+
+
+def fin_del_dia(momento):
+    """El código vence a las 23:59:59 del día en que se creó (hora de Bolivia)."""
+    return momento.replace(hour=23, minute=59, second=59, microsecond=0)
+
+
+def verificar_no_bloqueado_para_autorizar(intentos_fallidos):
+    if intentos_fallidos >= INTENTOS_MAXIMOS:
+        raise Rechazo(DEMASIADOS_INTENTOS_DE_AUTORIZAR, 429)
 
 
 def verificar_pin_formato(pin):

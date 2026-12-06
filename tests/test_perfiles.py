@@ -12,7 +12,7 @@ from ventas import servicios as caja
 from .conftest import PIN, producto, vender
 
 
-@pytest.mark.parametrize("url", ["/", "/inventario/", "/clientes/", "/compras/", "/reportes/", "/sistema/"])
+@pytest.mark.parametrize("url", ["/", "/inventario/", "/clientes/", "/reportes/", "/sistema/"])  # compras sí: D-24
 def test_cajero_solo_ve_la_caja(cliente_cajero, url):
     r = cliente_cajero.get(url)
     assert r.status_code == 302 and r["Location"].endswith("/caja/")

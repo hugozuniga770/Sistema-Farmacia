@@ -46,13 +46,13 @@ def verificar_descuento(subtotal_venta, descuento, motivo, es_admin):
     if descuento > 0 and not (motivo or "").strip():
         raise Rechazo("Escribe el motivo del descuento.")
     if not es_admin and subtotal_venta > 0 and descuento > bs(subtotal_venta * DESCUENTO_MAXIMO_CAJERO):
-        raise NecesitaAutorizacion("Un descuento de más del 10 % lo autoriza un administrador con su PIN.")
+        raise NecesitaAutorizacion("Un descuento de más del 10 % lo autoriza un administrador con su PIN o su código temporal.")
 
 
 def verificar_precio_de_cajero(nombre, precio, precio_registrado, es_admin):
     """Un cajero puede poner precio a lo que no tiene, pero bajar un precio registrado lo autoriza un administrador."""
     if not es_admin and precio_registrado > 0 and precio < precio_registrado:
-        raise NecesitaAutorizacion(f"Bajar el precio de «{nombre}» (Bs {precio_registrado:.2f}) lo autoriza un administrador con su PIN.")
+        raise NecesitaAutorizacion(f"Bajar el precio de «{nombre}» (Bs {precio_registrado:.2f}) lo autoriza un administrador con su PIN o su código temporal.")
 
 
 def repartir_descuento(totales_de_linea, descuento):

@@ -5,7 +5,7 @@
 | Proyecto | Caja, inventario, compras, clientes y reportes de Farmacia Sentirse Bien (Santa Cruz, Bolivia), farmacia con consultorio |
 | Responsable | Hugo Rafael Zúñiga Daza |
 | Repositorio | [hugozuniga770/Sistema-Farmacia](https://github.com/hugozuniga770/Sistema-Farmacia) |
-| Versión | 2.0 |
+| Versión | 2.1 |
 | Fecha | 30/11/2026 |
 | Tecnología | Python 3.13, Django 6.1, PostgreSQL (Neon), Render, Tailwind, GitHub Actions |
 | Método | Cascada (documentación `documentacion/01` a `09`) |
@@ -13,6 +13,7 @@
 
 > Redactado con asistencia de Claude (Anthropic).
 
+- Estado al 05/12/2026 (22:30): **código temporal** para que la cajera devuelva o anule sin el administrador presente (lo comparte desde su teléfono, sirve una vez), **TICKETS** con los de hoy y búsqueda por producto, **cierre de caja** más visible con ayuda para contar, y la **cajera carga las compras** (C-09).
 - Estado al 01/12/2026 (00:55): en línea en **https://sistema-farmacia-gug1.onrender.com** (espacio de trabajo de Render propio, despertador cada 30 min de 08:00 a 22:30; C-08).
 - Estado al 30/11/2026 (22:30): la **v2.0** pasa el sistema a **Django con servidor**, con la estructura de UPBus y del proyecto de salas (vistas, servicios y reglas), y suma las 47 mejoras aprobadas y los **tres perfiles**: cajero, administrador o gerente, y dueño (C-04 a C-07). El respaldo real se migra en 5,6 s, completo y al centavo. La **v1.1** (HTML) queda en `legado/` como plan B sin internet y abre los respaldos que exporta la v2.0.
 - Estado al 30/11/2026 (21:30): **v1.1** (HTML) con los 12 errores del bloque A arreglados (C-03).
@@ -36,7 +37,7 @@
 
 | Perfil | Puede |
 | :-- | :-- |
-| **Cajero** | Solo CAJA y TICKETS. No ve costos, ganancias ni el cuadre. Para devolver, anular, dar más de 10 % de descuento o bajar un precio, un administrador escribe su PIN en la caja |
+| **Cajero** | CAJA, TICKETS y COMPRAS (carga y recibe facturas). No ve costos del catálogo, ganancias ni el cuadre. Para devolver, anular, dar más de 10 % de descuento o bajar un precio, escribe el PIN de un administrador o el código temporal que él le comparte desde su teléfono |
 | **Administrador / Gerente** | Todo el negocio: inventario, compras, clientes, reportes y ganancias. Crea y cambia cuentas de cajeros |
 | 👑 **Dueño** | Todo, más los perfiles de administradores y dueños, restaurar copias, reemplazar datos y la zona de peligro |
 

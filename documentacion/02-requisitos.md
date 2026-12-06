@@ -71,12 +71,20 @@
 | ID | Requisito |
 | :-- | :-- |
 | FAR-RF-60 | Todo pide iniciar sesión con usuario y contraseña; 5 intentos fallidos bloquean 15 minutos |
-| FAR-RF-61 | **Cajero:** solo ve CAJA y TICKETS (buscar y reimprimir). No ve costos, ganancias ni el cuadre esperado de la caja |
-| FAR-RF-62 | Lo grande que hace un cajero lo autoriza un administrador con su PIN en el momento: anular, devolver, descuento de más del 10 % y bajar un precio registrado. La venta guarda quién autorizó |
+| FAR-RF-61 | **Cajero:** ve CAJA, TICKETS y COMPRAS (D-24). No ve costos del catálogo, ganancias ni el cuadre esperado de la caja |
+| FAR-RF-62 | Lo grande que hace un cajero lo autoriza un administrador con su PIN o con su código temporal (FAR-RF-67): anular, devolver, descuento de más del 10 % y bajar un precio registrado. La venta guarda quién autorizó |
 | FAR-RF-63 | **Administrador / Gerente:** ve y hace todo lo del negocio. Solo crea y cambia cuentas de cajeros |
 | FAR-RF-64 | **Dueño:** todo, más crear y cambiar administradores y dueños, cambiar perfiles, restaurar copias, reemplazar los datos y la zona de peligro. Siempre queda al menos un dueño activo |
 | FAR-RF-65 | Auditoría: entrar, vender, anular, devolver, cambiar precios y costos, ajustar stock, importar y restaurar quedan registrados con usuario y hora |
 | FAR-RF-66 | En el primer arranque se crea el dueño con las variables `FARMACIA_ADMIN_*`; al migrar, el primer administrador pasa a dueño |
+| FAR-RF-67 | **Código temporal (D-23):** cada administrador y el dueño ven al entrar (INICIO o CÓDIGO, también en el teléfono) un código de 6 cifras con el botón **Compartir código**. Sirve **una sola vez** y vence a las 23:59 del día; al usarse sale otro. **Cambiar código** anula el que no se usó |
+| FAR-RF-68 | Donde se pide autorización (caja, devolver, anular) se acepta el PIN de 4 cifras o el código de 6. El código se gasta solo si la operación termina bien. 5 intentos equivocados bloquean 15 minutos. Copias de seguridad, reemplazar y borrar datos siguen pidiendo el PIN, no el código |
+| FAR-RF-69 | El administrador ve en su tarjeta los últimos códigos usados: cuándo, quién y para qué |
+| FAR-RF-70 | **Compras para la cajera (D-24):** carga la factura (proveedor, número, productos, cantidad, costo, lote, vencimiento), la guarda como pedido y la recibe. No puede subir precios de venta; el pedido desde «A Comprar» sigue siendo del administrador |
+| FAR-RF-71 | Si un producto de la factura no está en el catálogo, se crea ahí mismo (nombre, presentación, código, compuesto, precio opcional). Nace sin stock; si no tiene precio, al recibir toma el sugerido (costo × 1,35). No deja crear un nombre que ya existe |
+| FAR-RF-72 | **TICKETS** muestra al entrar los tickets de hoy (hora, número, cliente, productos, pago, total, estado), con flechas y calendario para otro día, y busca en todos los días por número, NIT/CI, cliente o **producto**. Al cajero no le muestra la suma del día |
+| FAR-RF-73 | **Cerrar caja:** botón visible en la caja; antes de cerrar se ven las ventas del turno; ayuda opcional para contar billetes y monedas que suma sola. El administrador ve el último cierre (contado, esperado y si faltó o sobró) en su INICIO |
+| FAR-RF-74 | Los montos en los campos de número usan punto decimal (antes «4,50» dejaba el campo vacío y la compra no se podía recibir) |
 
 ## 2. Requisitos no funcionales
 

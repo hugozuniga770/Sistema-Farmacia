@@ -129,6 +129,8 @@ Los descuentos se reparten entre las líneas en proporción. Las devoluciones re
 | D-20 | El cajero cierra la caja «a ciegas»: cuenta y escribe; el cuadre lo ve el administrador | Mostrarle lo esperado | Evita que ajuste lo contado al número esperado | [PROPUESTA] |
 | D-21 | Los productos sin precio, sin stock y nunca vendidos se importan como inactivos (no aparecen en la caja), no se borran | Borrarlos | D-08; se reactivan desde Inventario → Inactivos | [PROPUESTA] |
 | D-22 | Copias de seguridad dentro de la misma base (las últimas 14), además del historial de Neon | Guardarlas en GitHub | El repo es público; protegen contra errores de uso (importar o borrar por error) | [PROPUESTA] |
+| D-23 | Código temporal del administrador: 6 cifras al azar, un solo uso, vence a las 23:59; se comparte desde el teléfono. El PIN sigue sirviendo. Los fallos de autorizar se cuentan en la caché (la transacción que pedía permiso se deshace entera) | Solo el PIN; un código que cambia cada X minutos (tipo autenticador) | Que el administrador no tenga que ir a la farmacia y que la cajera no reutilice una clave fija | [ACUERDO] (05/12/2026, pedido de Hugo y su padre); vence al final del día: [PROPUESTA] |
+| D-24 | La cajera carga y recibe las facturas de compra y crea productos que no existen. Ve los costos de la factura que carga, pero no los costos del catálogo, ganancias ni el cuadre. No sube precios de venta | Que las compras las haga el administrador | «Ella va a ingresar las facturas manualmente, ese es su trabajo» | [ACUERDO] (05/12/2026); precio sugerido para productos sin precio: [PROPUESTA] |
 
 ## 7. Anexo: formato del respaldo `.sql` de la v1.x
 

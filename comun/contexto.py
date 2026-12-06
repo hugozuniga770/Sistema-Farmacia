@@ -1,6 +1,6 @@
 from django.conf import settings
 
-VERSION = "v2.0"
+VERSION = "v2.1"
 
 
 def farmacia(request):

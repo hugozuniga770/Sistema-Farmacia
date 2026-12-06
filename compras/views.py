@@ -1,7 +1,8 @@
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from comun.vistas import con_rechazo, solo_admin
+from comun.vistas import api, con_rechazo, es_admin, leer_json, solo_admin
 
 from . import servicios
 from .models import Compra, Proveedor
@@ -13,8 +14,7 @@ def _lineas_del_formulario(post):
              "lote": post.getlist("lote")[i], "vence": post.getlist("vence")[i]} for i in range(len(ids))]
 
 
-@solo_admin
-def lista(request):
+def lista(request):  # la cajera también carga las facturas de compra (D-24)
     return render(request, "compras/lista.html", {"compras": Compra.objects.select_related("proveedor", "usuario")[:200],
                                                   "proveedores": Proveedor.objects.all()})
 
@@ -27,7 +27,6 @@ def desde_a_comprar(request):
     return redirect("compras:detalle", compra.pk) if ok else redirect("compras:lista")
 
 
-@solo_admin
 def nueva(request):
     if request.method == "POST":
         compra, ok = con_rechazo(request, servicios.crear_compra, request.user, request.POST.get("proveedor"), request.POST.get("factura"),
@@ -37,7 +36,6 @@ def nueva(request):
     return render(request, "compras/nueva.html", {"proveedores": Proveedor.objects.all()})
 
 
-@solo_admin
 def detalle(request, compra_id):
     compra = get_object_or_404(Compra.objects.select_related("proveedor"), pk=compra_id)
     if request.method == "POST":
@@ -48,4 +46,12 @@ def detalle(request, compra_id):
                     request.POST.get("actualizar_precio") == "on", exito="Compra recibida: el stock, los costos y los lotes se actualizaron.")
         return redirect("compras:detalle", compra_id)
     return render(request, "compras/detalle.html", {"compra": compra, "lineas": compra.lineas.select_related("producto"),
-                                                    "editable": compra.estado == Compra.Estado.PEDIDO})
+                                                    "editable": compra.estado == Compra.Estado.PEDIDO, "es_admin": es_admin(request.user)})
+
+
+@require_POST
+@api
+def producto_nuevo(request):
+    """Desde la compra: crea un producto que no está en el catálogo y lo devuelve para agregarlo a la factura."""
+    p = servicios.producto_nuevo(request.user, leer_json(request))
+    return JsonResponse({"producto": {"id": p.pk, "nombre": p.nombre, "stock": p.stock, "servicio": False}})

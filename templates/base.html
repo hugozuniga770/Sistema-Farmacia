@@ -23,11 +23,13 @@
         {% with r=request.resolver_match %}
         {% if user.es_administrador %}<a href="{% url 'inicio' %}" class="nav {% if r.url_name == 'inicio' %}nav-activo{% endif %}"><i class="fas fa-house"></i><span>INICIO</span></a>{% endif %}
         <a href="{% url 'ventas:caja' %}" class="nav {% if r.url_name == 'caja' or r.url_name == 'turno' %}nav-activo{% endif %}"><i class="fas fa-cash-register"></i><span>CAJA</span></a>
-        {% if not user.es_administrador %}<a href="{% url 'ventas:buscar' %}" class="nav {% if r.url_name == 'buscar' or r.url_name == 'detalle' or r.url_name == 'ticket' %}nav-activo{% endif %}"><i class="fas fa-receipt"></i><span>TICKETS</span></a>{% endif %}
+        <a href="{% url 'ventas:buscar' %}" class="nav {% if r.url_name == 'buscar' or r.url_name == 'detalle' or r.url_name == 'ticket' %}nav-activo{% endif %}"><i class="fas fa-receipt"></i><span>TICKETS</span></a>
+        {% if not user.es_administrador %}<a href="{% url 'compras:lista' %}" class="nav {% if r.app_name == 'compras' %}nav-activo{% endif %}"><i class="fas fa-truck"></i><span>COMPRAS</span></a>{% endif %}
         {% if user.es_administrador %}<a href="{% url 'inventario:lista' %}" class="nav {% if r.app_name == 'inventario' %}nav-activo{% endif %}"><i class="fas fa-boxes"></i><span>INVENTARIO</span></a>
         <a href="{% url 'compras:lista' %}" class="nav {% if r.app_name == 'compras' %}nav-activo{% endif %}"><i class="fas fa-truck"></i><span>COMPRAS</span></a>
         <a href="{% url 'clientes:lista' %}" class="nav {% if r.app_name == 'clientes' %}nav-activo{% endif %}"><i class="fas fa-user-group"></i><span>CLIENTES</span></a>
         <a href="{% url 'reportes:reportes' %}" class="nav {% if r.app_name == 'reportes' %}nav-activo{% endif %}"><i class="fas fa-chart-pie"></i><span>REPORTES</span></a>
+        <a href="{% url 'cuentas:codigo' %}" class="nav {% if r.url_name == 'codigo' %}nav-activo{% endif %}"><i class="fas fa-key"></i><span>CÓDIGO</span></a>
         <a href="{% url 'respaldo:sistema' %}" class="nav nav-especial {% if r.app_name == 'respaldo' %}nav-activo-especial{% endif %}"><i class="fas fa-server"></i><span>SISTEMA</span></a>{% endif %}
         {% endwith %}
     </nav>

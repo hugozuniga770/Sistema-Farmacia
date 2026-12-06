@@ -28,7 +28,9 @@
         <div class="p-5 border-b">
             <div class="flex justify-between items-center mb-2">
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Datos del cliente</h3>
-                <a href="{% url 'ventas:turno' %}" class="text-xs font-bold {% if turno %}text-emerald-600{% else %}text-red-500{% endif %}"><i class="fas fa-cash-register"></i> {% if turno %}Caja abierta{% else %}Caja cerrada{% endif %}</a>
+                {% if turno %}<div class="flex items-center gap-2"><a href="{% url 'ventas:turno' %}" class="text-xs font-bold text-emerald-600"><i class="fas fa-cash-register"></i> Caja abierta</a>
+                    <a href="{% url 'ventas:turno' %}#cerrar-caja" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-slate-900 text-white hover:bg-red-600"><i class="fas fa-lock"></i> Cerrar caja</a></div>
+                {% else %}<a href="{% url 'ventas:turno' %}" class="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-50 text-red-600 border border-red-200"><i class="fas fa-cash-register"></i> Caja cerrada · Abrir</a>{% endif %}
             </div>
             <div class="flex gap-3">
                 <input id="cliente-nombre" class="flex-1 border-2 border-slate-200 rounded-xl px-4 py-2.5 outline-none focus:border-blue-500 bg-slate-50" placeholder="Nombre Cliente">

@@ -6,6 +6,7 @@
         <a href="{% url 'ventas:caja' %}" class="boton b-gris"><i class="fas fa-arrow-left"></i> Caja</a></div>
     {% if not turno %}
     <form method="post" class="tarjeta p-8 space-y-4">{% csrf_token %}<input type="hidden" name="accion" value="abrir">
+        {% if ultimo_cierre %}<div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-sm text-emerald-800"><i class="fas fa-check-circle"></i> Última caja cerrada el {{ ultimo_cierre.cerrado_en|hora_local:"%d/%m a las %H:%M" }} por {{ ultimo_cierre.cerrado_por }}, con Bs {{ ultimo_cierre.contado|bs }} contados.{% if es_admin %} {% if not ultimo_cierre.diferencia %}Cuadró.{% elif ultimo_cierre.diferencia < 0 %}Faltaron Bs {{ ultimo_cierre.diferencia|absoluto|bs }}.{% else %}Sobraron Bs {{ ultimo_cierre.diferencia|bs }}.{% endif %}{% endif %}</div>{% endif %}
         <h3 class="text-2xl font-bold">La caja está cerrada</h3><p class="text-slate-500">¿Con cuánto efectivo empiezas?</p>
         <div class="flex gap-3"><input name="monto" type="number" step="0.5" min="0" value="0" required class="campo !w-48 text-2xl font-bold"><button class="boton b-primario">Abrir caja</button></div>
     </form>
@@ -39,11 +40,38 @@
     {% if movimientos %}<div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Hora</th><th>Tipo</th><th>Motivo</th><th class="text-right">Bs</th></tr></thead><tbody>
         {% for m in movimientos %}<tr><td>{{ m.momento|hora_local:"%H:%M" }}</td><td>{{ m.get_tipo_display }}</td><td>{{ m.motivo }}</td><td class="text-right font-bold">{{ m.monto|bs }}</td></tr>{% endfor %}
     </tbody></table></div>{% endif %}
-    <form method="post" class="bg-slate-900 text-white rounded-3xl p-8 space-y-4" onsubmit="return confirm('¿Cerrar la caja?')">{% csrf_token %}<input type="hidden" name="accion" value="cerrar">
-        <h3 class="text-2xl font-bold">Cerrar la caja</h3><p class="text-slate-300 text-sm">Cuenta el efectivo y escribe cuánto hay. El sistema calcula la diferencia.</p>
-        <div class="flex gap-3 flex-wrap"><input name="contado" type="number" step="0.1" min="0" required class="campo !w-48 text-2xl font-bold text-slate-900" placeholder="Contado">
-            <input name="notas" class="campo flex-1 text-slate-900" placeholder="Notas (opcional)"><button class="boton b-rojo">Cerrar caja</button></div>
+    <div class="tarjeta overflow-hidden">
+        <div class="p-5 flex flex-wrap justify-between items-center gap-2 border-b"><h4 class="font-bold text-lg"><i class="fas fa-receipt text-slate-400"></i> Ventas de este turno ({{ ventas|length }})</h4>
+            <p class="text-sm text-slate-500">Revísalas antes de cerrar: si algo no está bien, ábrelo y corrígelo ahora.</p></div>
+        <div class="max-h-96 overflow-y-auto"><table class="tabla"><thead><tr><th>Hora</th><th>N.º</th><th>Productos</th><th>Pago</th><th class="text-right">Total</th><th>Estado</th></tr></thead><tbody>
+        {% for v in ventas %}<tr class="clic" onclick="location.href='{% url 'ventas:detalle' v.pk %}'"><td>{{ v.momento|hora_local:"%H:%M" }}</td><td class="font-bold">{{ v.numero }}</td>
+            <td class="text-sm">{% for l in v.lineas.all %}{% if forloop.counter <= 2 %}{{ l.cantidad }} × {{ l.nombre }}{% if forloop.counter < 2 and not forloop.last %}, {% endif %}{% endif %}{% endfor %}{% if v.lineas.all|length > 2 %} <span class="text-slate-400">y {{ v.lineas.all|length|add:"-2" }} más</span>{% endif %}</td>
+            <td class="text-sm">{{ v.metodo_pago }}</td><td class="text-right font-bold">{{ v.total|bs }}</td>
+            <td><span class="text-xs font-bold {% if v.estado == 'Anulada' %}text-red-600{% else %}text-emerald-600{% endif %}">{{ v.estado }}</span></td></tr>
+        {% empty %}<tr><td colspan="6" class="text-center text-slate-400 p-6">Todavía no hay ventas en este turno.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </div>
+    <form method="post" class="bg-slate-900 text-white rounded-3xl p-6 md:p-8 space-y-5" id="cerrar-caja" onsubmit="return confirm('¿Cerrar la caja con Bs ' + this.contado.value + '?')">{% csrf_token %}<input type="hidden" name="accion" value="cerrar">
+        <div><h3 class="text-2xl font-bold"><i class="fas fa-lock"></i> Cerrar la caja</h3><p class="text-slate-300 text-sm mt-1">Antes de irte: cuenta el efectivo que hay en la caja y escribe el total.{% if not es_admin %} El administrador ve si cuadra.{% else %} El sistema calcula la diferencia.{% endif %}</p></div>
+        <details class="bg-slate-800 rounded-2xl p-4"><summary class="cursor-pointer font-bold text-sm">Ayuda para contar: billetes y monedas</summary>
+            <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3 mt-4" id="conteo">
+                {% for v in "200 100 50 20 10 5 2 1 0.50 0.20 0.10"|cortar %}<label class="text-sm"><span class="text-slate-400">Bs {{ v }} ×</span>
+                    <input type="number" min="0" step="1" data-valor="{{ v }}" class="campo !py-1 text-slate-900 font-bold" placeholder="0"></label>{% endfor %}
+            </div>
+            <p class="text-sm text-slate-300 mt-3">Suma: <b class="text-white text-lg" id="suma-conteo">Bs 0.00</b> (se copia al total)</p>
+        </details>
+        <div class="flex gap-3 flex-wrap"><input name="contado" type="number" step="0.1" min="0" required class="campo !w-48 text-2xl font-bold text-slate-900" placeholder="Total contado">
+            <input name="notas" class="campo flex-1 text-slate-900" placeholder="Notas (opcional): ej. dejé Bs 100 de cambio"><button class="boton b-rojo text-lg"><i class="fas fa-lock"></i> Cerrar caja</button></div>
     </form>
+    <script>
+    (() => {
+        const campos = document.querySelectorAll('#conteo input'), suma = document.getElementById('suma-conteo'), total = document.querySelector('#cerrar-caja [name=contado]');
+        campos.forEach((c) => c.addEventListener('input', () => {
+            const centavos = [...campos].reduce((t, i) => t + Math.round(Number(i.dataset.valor) * 100) * (parseInt(i.value, 10) || 0), 0);
+            suma.textContent = 'Bs ' + (centavos / 100).toFixed(2); total.value = (centavos / 100).toFixed(2);
+        }));
+    })();
+    </script>
     {% endif %}
 </div>
 {% endblock %}

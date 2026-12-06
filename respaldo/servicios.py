@@ -90,7 +90,7 @@ def _vaciar_negocio(incluir_turnos_y_personas):
 @transaction.atomic
 def restaurar_copia(usuario, copia_id, pin):
     verificar_es_dueno(usuario)
-    autorizar_con_pin(pin)
+    autorizar_con_pin(pin, usuario)
     copia = CopiaSeguridad.objects.filter(pk=copia_id).first()
     if not copia:
         raise NoExiste("La copia no existe.")
@@ -124,7 +124,7 @@ def _reiniciar_secuencias():
 def borrar_todo(usuario, pin, palabra):
     """Zona de peligro (FAR-RF-20): solo el dueño, con PIN y la palabra BORRAR, después de una copia de seguridad."""
     verificar_es_dueno(usuario)
-    autorizar_con_pin(pin)
+    autorizar_con_pin(pin, usuario)
     if palabra != PALABRA_DE_BORRADO:
         raise Rechazo(f"Escribe la palabra {PALABRA_DE_BORRADO} en mayúsculas.")
     copia = crear_copia(usuario, "Antes de borrar todo")
@@ -157,7 +157,7 @@ def importar_legado(usuario, texto, reemplazar=False, pin=None):
         if not reemplazar:
             raise Rechazo("Ya hay datos cargados. Para reemplazarlos marca «Reemplazar todo» y escribe el PIN.")
         verificar_es_dueno(usuario)
-        autorizar_con_pin(pin)
+        autorizar_con_pin(pin, usuario)
         crear_copia(usuario, "Antes de importar un respaldo")
         _vaciar_negocio(incluir_turnos_y_personas=False)
 

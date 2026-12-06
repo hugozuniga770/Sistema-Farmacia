@@ -1,4 +1,6 @@
 """Vistas de Inicio y Caja: reciben, llaman al servicio y responden."""
+from datetime import date, timedelta
+
 from django.contrib import messages
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,6 +8,7 @@ from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from clientes import servicios as clientes
+from cuentas import servicios as cuentas
 from comun import tiempo
 from comun.dinero import entero
 from comun.rechazos import Rechazo
@@ -40,6 +43,9 @@ def inicio(request):
                      ("vencer", "Por vencer", "fa-hourglass-half", "orange", len(por_vencer)),
                      ("minimo", "Bajo mínimo", "fa-arrow-down-short-wide", "purple", len(bajo_minimo))],
         "hoy_fecha": hoy,
+        "codigo": cuentas.codigo_vigente(request.user),
+        "codigo_usos": cuentas.usos_de_codigos(request.user, 3),
+        "ultimo_cierre": servicios.ultimo_cierre(),
     })
 
 
@@ -144,6 +150,8 @@ def turno(request):
         return redirect("ventas:turno")
     return render(request, "ventas/turno.html", {"turno": actual, "resumen": servicios.resumen_turno(actual) if actual else None,
                                                  "movimientos": actual.movimientos.order_by("-momento") if actual else [],
+                                                 "ventas": servicios.ventas_del_turno(actual) if actual else [],
+                                                 "ultimo_cierre": servicios.ultimo_cierre() if not actual else None,
                                                  "es_admin": es_admin(request.user)})
 
 
@@ -177,5 +185,14 @@ def devolver(request, venta_id):
 
 
 def buscar(request):
-    texto = request.GET.get("q", "")
-    return render(request, "ventas/buscar.html", {"q": texto, "ventas": servicios.buscar_ventas(texto)})
+    """TICKETS: los de hoy al entrar; se puede elegir otro día o buscar por número, cliente o producto."""
+    texto = request.GET.get("q", "").strip()
+    try:
+        fecha = date.fromisoformat(request.GET.get("fecha", ""))
+    except ValueError:
+        fecha = tiempo.hoy()
+    ventas = list(servicios.buscar_ventas(texto, fecha))
+    return render(request, "ventas/buscar.html", {
+        "q": texto, "fecha": fecha, "hoy": tiempo.hoy(), "anterior": fecha - timedelta(days=1), "siguiente": fecha + timedelta(days=1),
+        "ventas": ventas, "total_dia": sum((v.total for v in ventas if v.estado != Venta.Estado.ANULADA), 0) if es_admin(request.user) else None,
+    })

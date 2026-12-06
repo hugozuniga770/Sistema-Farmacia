@@ -8,6 +8,22 @@
             {% if turno %}Caja abierta desde {{ turno.abierto_en|hora_local:"%H:%M" }}{% else %}Abrir la caja{% endif %}</a>
     </div>
 
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2">{% include "cuentas/_codigo.html" %}</div>
+        <div class="tarjeta p-6 md:p-7">
+            <p class="text-sm font-bold uppercase tracking-wider text-slate-400"><i class="fas fa-cash-register"></i> Último cierre de caja</p>
+            {% if ultimo_cierre %}
+            <p class="mt-3 font-bold">{{ ultimo_cierre.cerrado_en|hora_local:"%d/%m %H:%M" }} · {{ ultimo_cierre.cerrado_por }}</p>
+            <p class="text-sm text-slate-500">Contó Bs {{ ultimo_cierre.contado|bs }} · debía haber Bs {{ ultimo_cierre.esperado|bs }}</p>
+            {% if not ultimo_cierre.diferencia %}<p class="mt-3 text-2xl font-extrabold text-emerald-600"><i class="fas fa-check"></i> Cuadra</p>
+            {% elif ultimo_cierre.diferencia < 0 %}<p class="mt-3 text-2xl font-extrabold text-red-600">Faltan Bs {{ ultimo_cierre.diferencia|absoluto|bs }}</p>
+            {% else %}<p class="mt-3 text-2xl font-extrabold text-amber-600">Sobran Bs {{ ultimo_cierre.diferencia|bs }}</p>{% endif %}
+            {% if ultimo_cierre.notas %}<p class="text-sm text-slate-500 mt-1">«{{ ultimo_cierre.notas }}»</p>{% endif %}
+            <a href="{% url 'reportes:reportes' %}?vista=turnos" class="text-sm font-bold text-blue-600 mt-3 inline-block">Ver todos los cierres <i class="fas fa-chevron-right"></i></a>
+            {% else %}<p class="mt-3 text-slate-500">Todavía no se cerró ninguna caja.</p>{% endif %}
+        </div>
+    </div>
+
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
         <div class="tarjeta p-7 relative overflow-hidden">
             <div class="absolute top-0 right-0 p-6 opacity-10"><i class="fas fa-wallet text-6xl text-blue-500"></i></div>

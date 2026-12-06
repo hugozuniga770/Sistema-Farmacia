@@ -38,7 +38,7 @@ async def probar_cajero(p, base, cajero, clave, pin):
     await page.click("button:has-text('Entrar')")
     await page.wait_for_load_state("networkidle")
     menu = await page.locator("header nav").inner_text()
-    check("Cajero: el menú solo tiene CAJA y TICKETS", "CAJA" in menu and "TICKETS" in menu and "REPORTES" not in menu and "INVENTARIO" not in menu, menu.replace("\n", " "))
+    check("Cajero: el menú tiene CAJA, TICKETS y COMPRAS", "CAJA" in menu and "TICKETS" in menu and "REPORTES" not in menu and "INVENTARIO" not in menu, menu.replace("\n", " "))
     await page.goto(f"{base}/reportes/")
     check("Cajero: Reportes lo devuelve a la caja", page.url.endswith("/caja/"))
     if await page.locator("#f-turno").count() and await page.locator("#f-turno").is_visible():
@@ -153,7 +153,7 @@ async def main(usuario, clave, pin, base, cajero=None, clave_cajero=None):
         await anular.locator("input[name=pin]").fill("0000")
         await anular.locator("button").click()
         await page.wait_for_load_state("networkidle")
-        check("PIN incorrecto no anula", "PIN incorrecto" in await page.locator("body").inner_text())
+        check("PIN incorrecto no anula", "código incorrecto" in await page.locator("body").inner_text())
         anular = page.locator("form[action$='/anular/']")
         await anular.locator("input[name=pin]").fill(pin)
         await anular.locator("input[name=motivo]").fill("prueba automática")

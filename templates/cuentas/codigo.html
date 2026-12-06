@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titulo %}Código temporal{% endblock %}
+{% block contenido %}
+<div class="max-w-2xl mx-auto space-y-5">
+    <div><h2 class="text-3xl font-bold">Código temporal</h2>
+        <p class="text-slate-500 mt-1">Para que la cajera haga una devolución, una anulación o un descuento grande sin tu PIN. Mándaselo y ella lo escribe donde pide autorización.</p></div>
+    {% include "cuentas/_codigo.html" %}
+</div>
+{% endblock %}

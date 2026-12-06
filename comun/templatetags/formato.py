@@ -38,3 +38,18 @@ def por(valor, factor):
         return dinero.bs(valor) * int(factor)
     except (TypeError, ValueError):
         return dinero.CERO
+
+
+@register.filter
+def absoluto(valor):
+    """Para «Faltan Bs 12,50» sin el signo menos."""
+    try:
+        return abs(valor)
+    except TypeError:
+        return valor
+
+
+@register.filter
+def cortar(texto, separador=" "):
+    """'200 100 50' -> ['200', '100', '50'] (para listas fijas en plantillas)."""
+    return str(texto).split(separador)

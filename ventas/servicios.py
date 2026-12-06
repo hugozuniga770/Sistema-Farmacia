@@ -8,7 +8,7 @@ from comun import tiempo
 from comun.dinero import CERO, bs, entero
 from comun.rechazos import NoExiste, Rechazo
 from cuentas.reglas import verificar_es_administrador
-from cuentas.servicios import autorizar_con_pin, registrar
+from cuentas.servicios import autorizar, registrar
 from inventario import servicios as inventario
 from inventario.models import Movimiento, Producto
 
@@ -30,6 +30,15 @@ def abrir_turno(usuario, monto_inicial, ahora=None):
     turno = Turno.objects.create(abierto_en=ahora or tiempo.ahora(), abierto_por=usuario, monto_inicial=monto)
     registrar(usuario, "abrir_turno", f"Bs {monto}")
     return turno
+
+
+def ultimo_cierre():
+    return Turno.objects.filter(cerrado_en__isnull=False).select_related("cerrado_por").order_by("-cerrado_en").first()
+
+
+def ventas_del_turno(turno):
+    """Los tickets del turno, para que la cajera los revise antes de cerrar."""
+    return (Venta.objects.filter(turno=turno).select_related("usuario").prefetch_related("lineas", "pagos").order_by("-momento"))
 
 
 def resumen_turno(turno):
@@ -138,8 +147,8 @@ def cobrar(usuario, datos, ahora=None):
     lineas = _leer_lineas(datos.get("lineas") or [])
     reglas.verificar_carrito(lineas)
 
-    # Lo grande que hace un cajero lo autoriza un administrador con su PIN (perfiles, P-46)
-    autorizador = autorizar_con_pin(datos["pin_autoriza"]) if datos.get("pin_autoriza") else None
+    # Lo grande que hace un cajero lo autoriza un administrador con su PIN o su código temporal (perfiles, P-46, D-23)
+    autorizador = autorizar(datos["pin_autoriza"], usuario, "venta con descuento o precio menor", ahora) if datos.get("pin_autoriza") else None
     puede = getattr(usuario, "es_administrador", False) or autorizador is not None
     for linea in lineas:
         if linea["producto"]:
@@ -270,10 +279,10 @@ def _devolver_lineas(venta, cantidades, usuario, autorizo, motivo, tipo_movimien
 
 @transaction.atomic
 def anular(usuario, venta_id, pin, motivo="", ahora=None):
-    """Con el PIN de un administrador (FAR-RF-17). Devuelve lo que salió del stock y lo descuenta de «A Comprar» (P-02)."""
+    """Con el PIN o el código temporal de un administrador (FAR-RF-17, D-23). Devuelve lo que salió del stock y lo descuenta de «A Comprar» (P-02)."""
     ahora = ahora or tiempo.ahora()
-    autorizo = autorizar_con_pin(pin)
     venta = Venta.objects.select_for_update().get(pk=obtener_venta(venta_id).pk)
+    autorizo = autorizar(pin, usuario, f"anular {venta.numero}", ahora)
     reglas.verificar_anulable(venta.estado)
     pendientes = {l.pk: l.cantidad - l.devuelto for l in venta.lineas.all() if l.cantidad - l.devuelto > 0}
     monto, _ = _devolver_lineas(venta, pendientes, usuario, autorizo, motivo or "Anulación", Movimiento.Tipo.ANULACION, ahora)
@@ -294,10 +303,10 @@ def anular(usuario, venta_id, pin, motivo="", ahora=None):
 def devolver(usuario, venta_id, cantidades, pin, motivo, metodo="Efectivo", ahora=None):
     """Devolución parcial (P-27): repone stock, descuenta «A Comprar» y saca el dinero de la caja del turno."""
     ahora = ahora or tiempo.ahora()
-    autorizo = autorizar_con_pin(pin)
     if not (motivo or "").strip():
         raise Rechazo("Escribe el motivo de la devolución.")
     venta = Venta.objects.select_for_update().get(pk=obtener_venta(venta_id).pk)
+    autorizo = autorizar(pin, usuario, f"devolución {venta.numero}", ahora)
     reglas.verificar_anulable(venta.estado)
     cantidades = {entero(k): entero(v) for k, v in (cantidades or {}).items() if entero(v) > 0}
     if not cantidades:
@@ -397,8 +406,14 @@ def historial_de_cliente(cliente):
     return cliente.ventas.prefetch_related("lineas").order_by("-momento")[:200]
 
 
-def buscar_ventas(texto):
+def buscar_ventas(texto, fecha=None):
+    """Tickets para la pantalla TICKETS. Sin texto, los del día (hoy por defecto); con texto, de cualquier día:
+    por número, NIT/CI, nombre del cliente o producto vendido (la cajera tiene que encontrar qué vendió para una devolución)."""
     texto = (texto or "").strip()
-    if not texto:
-        return Venta.objects.none()
-    return Venta.objects.filter(Q(numero__icontains=texto) | Q(cliente_nit__icontains=texto) | Q(cliente_nombre__icontains=texto)).order_by("-momento")[:100]
+    ventas = Venta.objects.select_related("usuario").prefetch_related("lineas")
+    if texto:
+        ids = (Venta.objects.filter(Q(numero__icontains=texto) | Q(cliente_nit__icontains=texto) | Q(cliente_nombre__icontains=texto)
+                                    | Q(lineas__nombre__icontains=texto)).values("pk").distinct())
+        return ventas.filter(pk__in=ids).order_by("-momento")[:100]
+    inicio, fin = tiempo.rango_del_dia(fecha or tiempo.hoy())
+    return ventas.filter(momento__gte=inicio, momento__lt=fin).order_by("-momento")[:300]

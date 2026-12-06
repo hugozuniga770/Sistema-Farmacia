@@ -245,11 +245,12 @@
         });
     }
 
-    function pedirAutorizacion(causa) { // un cajero pide permiso: un administrador escribe su PIN
+    function pedirAutorizacion(causa) { // un cajero pide permiso: PIN de un administrador o su código temporal (D-23)
         return new Promise((resolve) => {
             modal(`<form id="f-autoriza" class="p-6 space-y-4"><h3 class="text-2xl font-bold"><i class="fas fa-key text-amber-500"></i> Autorización</h3>
                 <p class="text-sm text-slate-600">${esc(causa)}</p>
-                <input name="pin" type="password" inputmode="numeric" maxlength="4" required class="campo text-3xl text-center tracking-[0.5em] font-bold" placeholder="PIN">
+                <p class="text-xs text-slate-500">Escribe el PIN del administrador o el código de 6 cifras que te mandó.</p>
+                <input name="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" required class="campo text-3xl text-center tracking-[0.4em] font-bold" placeholder="PIN o código">
                 <div class="flex gap-3 justify-end"><button type="button" class="cerrar boton b-gris">Cancelar</button><button class="boton b-primario">Autorizar</button></div></form>`);
             $('#f-autoriza').addEventListener('submit', (e) => { e.preventDefault(); const pin = new FormData(e.target).get('pin'); cerrarModal(); resolve(pin); });
             $('#modal-caja .cerrar').addEventListener('click', () => resolve(null));

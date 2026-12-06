@@ -1,12 +1,37 @@
 {% extends "base.html" %}{% load formato %}
-{% block titulo %}Buscar ventas{% endblock %}
+{% block titulo %}Tickets{% endblock %}
 {% block contenido %}
-<div class="max-w-5xl mx-auto space-y-6">
-    <h2 class="text-3xl font-bold">Buscar ventas</h2>
-    <form class="flex gap-3"><input name="q" value="{{ q }}" autofocus class="campo text-lg" placeholder="N.º de ticket, NIT/CI o nombre del cliente"><button class="boton b-primario">Buscar</button></form>
-    {% if q %}<div class="tarjeta overflow-hidden"><table class="tabla"><thead><tr><th>Fecha</th><th>N.º</th><th>Cliente</th><th class="text-right">Total</th><th>Estado</th></tr></thead><tbody>
-    {% for v in ventas %}<tr class="clic" onclick="location.href='{% url 'ventas:detalle' v.pk %}'"><td>{{ v.momento|hora_local }}</td><td class="font-bold">{{ v.numero }}</td><td>{{ v.cliente_nombre }} · {{ v.cliente_nit }}</td><td class="text-right font-bold">{{ v.total|bs }}</td><td>{{ v.estado }}</td></tr>
-    {% empty %}<tr><td colspan="5" class="text-center text-slate-400 p-8">Sin resultados.</td></tr>{% endfor %}
-    </tbody></table></div>{% endif %}
+<div class="max-w-6xl mx-auto space-y-5">
+    <div class="flex flex-wrap justify-between items-end gap-3">
+        <div><h2 class="text-3xl font-bold">Tickets</h2>
+            <p class="text-slate-500 mt-1">Todo lo que se vendió. Toca un ticket para ver qué se llevó, reimprimirlo o hacer una devolución.</p></div>
+        {% if not q %}<div class="flex items-center gap-2">
+            <a href="?fecha={{ anterior|date:'Y-m-d' }}" class="boton b-gris" title="Día anterior"><i class="fas fa-chevron-left"></i></a>
+            <form><input type="date" name="fecha" value="{{ fecha|date:'Y-m-d' }}" max="{{ hoy|date:'Y-m-d' }}" class="campo" onchange="this.form.submit()"></form>
+            {% if fecha < hoy %}<a href="?fecha={{ siguiente|date:'Y-m-d' }}" class="boton b-gris" title="Día siguiente"><i class="fas fa-chevron-right"></i></a>
+            <a href="?" class="boton b-gris">Hoy</a>{% endif %}
+        </div>{% endif %}
+    </div>
+    <form class="flex gap-3">
+        <input name="q" value="{{ q }}" class="campo text-lg" placeholder="Buscar en todos los días: n.º de ticket, NIT/CI, cliente o producto (ej: amoxicilina)">
+        <button class="boton b-primario"><i class="fas fa-search"></i> Buscar</button>
+        {% if q %}<a href="?" class="boton b-gris">Ver los de hoy</a>{% endif %}
+    </form>
+    <p class="text-sm text-slate-500">
+        {% if q %}{{ ventas|length }} resultado{{ ventas|length|pluralize }} para «{{ q }}»{% if ventas|length == 100 %} (se muestran los 100 más recientes){% endif %}.
+        {% else %}{% if fecha == hoy %}Hoy{% else %}{{ fecha|date:"d/m/Y" }}{% endif %}: {{ ventas|length }} ticket{{ ventas|length|pluralize }}{% if total_dia is not None %} · Bs {{ total_dia|bs }} cobrados{% endif %}.{% endif %}
+    </p>
+    <div class="tarjeta overflow-x-auto"><table class="tabla"><thead><tr><th>{% if q %}Fecha{% else %}Hora{% endif %}</th><th>N.º</th><th>Cliente</th><th>Productos</th><th>Pago</th><th class="text-right">Total</th><th>Estado</th></tr></thead><tbody>
+    {% for v in ventas %}<tr class="clic" onclick="location.href='{% url 'ventas:detalle' v.pk %}'">
+        <td class="whitespace-nowrap">{% if q %}{{ v.momento|hora_local }}{% else %}{{ v.momento|hora_local:"%H:%M" }}{% endif %}</td>
+        <td class="font-bold whitespace-nowrap">{{ v.numero }}</td>
+        <td>{{ v.cliente_nombre }}{% if v.cliente_nit and v.cliente_nit != "0" %} <span class="text-xs text-slate-400">· {{ v.cliente_nit }}</span>{% endif %}</td>
+        <td class="text-sm">{% for l in v.lineas.all %}{% if forloop.counter <= 3 %}{{ l.cantidad }} × {{ l.nombre }}{% if not forloop.last and forloop.counter < 3 %}<br>{% endif %}{% endif %}{% endfor %}{% if v.lineas.all|length > 3 %}<br><span class="text-slate-400">y {{ v.lineas.all|length|add:"-3" }} más</span>{% endif %}</td>
+        <td class="text-sm">{{ v.metodo_pago }}</td>
+        <td class="text-right font-bold whitespace-nowrap">{{ v.total|bs }}</td>
+        <td><span class="px-2 py-0.5 rounded-full text-xs font-bold {% if v.estado == 'Anulada' %}bg-red-100 text-red-700{% elif v.devuelto %}bg-amber-100 text-amber-700{% else %}bg-emerald-100 text-emerald-700{% endif %}">{% if v.estado != 'Anulada' and v.devuelto %}Con devolución{% else %}{{ v.estado }}{% endif %}</span></td>
+    </tr>
+    {% empty %}<tr><td colspan="7" class="text-center text-slate-400 p-8">{% if q %}Sin resultados.{% else %}No hay tickets ese día.{% endif %}</td></tr>{% endfor %}
+    </tbody></table></div>
 </div>
 {% endblock %}

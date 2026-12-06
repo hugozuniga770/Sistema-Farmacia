@@ -60,3 +60,26 @@ class Registro(models.Model):
 
     def __str__(self):
         return f"{self.momento:%d/%m/%Y %H:%M} {self.usuario} {self.accion}"
+
+
+class CodigoTemporal(models.Model):
+    """Código de 6 cifras que un administrador comparte desde su teléfono para autorizar a la cajera (D-23).
+
+    Sirve una sola vez y vence al terminar el día. Se guarda tal cual porque el administrador tiene que poder volver a verlo
+    para compartirlo; como dura poco y se gasta al usarlo, no sirve de nada fuera de ese momento.
+    """
+
+    admin = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name="codigos")
+    codigo = models.CharField(max_length=6, db_index=True)
+    creado = models.DateTimeField()
+    vence = models.DateTimeField()
+    usado_en = models.DateTimeField(null=True, blank=True)
+    usado_por = models.ForeignKey(Usuario, null=True, blank=True, on_delete=models.SET_NULL, related_name="codigos_usados")
+    uso = models.CharField(max_length=200, blank=True)  # para qué se usó: «devolución T-000123»
+    anulado = models.BooleanField(default=False)  # el administrador pidió otro antes de que se use
+
+    class Meta:
+        ordering = ["-creado"]
+
+    def __str__(self):
+        return f"Código de {self.admin} ({self.creado:%d/%m %H:%M})"

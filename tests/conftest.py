@@ -91,3 +91,12 @@ def cliente_cajero(cajero):
 
 def momento(anio, mes, dia, hora=12, minuto=0, segundo=0):
     return datetime(anio, mes, dia, hora, minuto, segundo, tzinfo=ZONA_HORARIA)
+
+
+@pytest.fixture(autouse=True)
+def _cache_limpia():
+    """Los intentos fallidos de autorizar viven en la caché: cada prueba empieza de cero."""
+    from django.core.cache import cache
+    cache.clear()
+    yield
+    cache.clear()

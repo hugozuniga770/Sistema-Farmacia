@@ -10,7 +10,8 @@
     <div class="tarjeta overflow-visible">{% include "compras/_lineas.html" with editable=editable %}{% if compra.estado == 'pedido' %}{% include "compras/_buscador.html" %}{% endif %}</div>
     {% if compra.estado == 'pedido' %}
     <div class="tarjeta p-6 flex flex-wrap gap-4 items-center justify-between">
-        <label class="flex gap-2 items-center text-sm font-bold"><input type="checkbox" name="actualizar_precio"> Si el costo sube, subir el precio al sugerido (costo × 1,35)</label>
+        {% if es_admin %}<label class="flex gap-2 items-center text-sm font-bold"><input type="checkbox" name="actualizar_precio"> Si el costo sube, subir el precio al sugerido (costo × 1,35)</label>
+        {% else %}<p class="text-sm text-slate-500">Revisa cantidades, costos, lotes y vencimientos con la factura antes de recibir.</p>{% endif %}
         <button name="accion" value="recibir" class="boton b-verde py-4 px-8" onclick="return confirm('¿Recibir? Sube el stock y actualiza los costos.')"><i class="fas fa-box-open"></i> Recibir mercadería</button>
     </div>{% endif %}
 </form>

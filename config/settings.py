@@ -101,6 +101,7 @@ TIME_ZONE = "America/La_Paz"
 USE_I18N = True
 USE_TZ = True
 USE_THOUSAND_SEPARATOR = False
+FORMAT_MODULE_PATH = ["config.formatos"]  # punto decimal en los campos de número (C-09)
 
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
