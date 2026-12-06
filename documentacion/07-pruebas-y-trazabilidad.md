@@ -85,5 +85,6 @@ python3 tools/prueba-chrome/probar_django.py USUARIO CLAVE PIN http://127.0.0.1:
 | FAR-RF-72 tickets | `test_cajera.py::test_tickets_muestra_los_de_hoy_y_busca_por_producto`, `test_el_administrador_ve_lo_cobrado_del_dia` | `probar_cajera.py` |
 | FAR-RF-73 cierre de caja | `test_cajera.py::test_la_cajera_revisa_las_ventas_del_turno_y_cierra_a_ciegas`, `test_el_inicio_del_administrador_muestra_el_ultimo_cierre` | `probar_cajera.py` |
 | FAR-RF-74 punto decimal | `test_cajera.py::test_los_montos_van_con_punto_en_los_campos_de_numero` | Recibir una compra en Chrome |
+| FAR-RF-75 precio de venta en la compra | `test_cajera.py::test_el_precio_de_venta_de_la_compra_cambia_el_precio_y_no_el_costo`, `test_el_formulario_de_compra_guarda_el_precio_de_venta` | En Chrome (05/12/2026): costo 10 sugiere 13,50 sin llenar el precio; con 90 el costo sigue en 10; tocar el sugerido pone 13,50; guarda costo 10 y precio 90 |
 | FAR-RT-07 velocidad | — | Búsqueda < 0,1 s (38 pantallas medidas) |
 | FAR-RT-09 CI | `.github/workflows/pruebas.yml` | — |

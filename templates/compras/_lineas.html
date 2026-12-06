@@ -1,8 +1,30 @@
-<table class="tabla" id="lineas"><thead><tr><th>Producto</th><th class="w-28">Cantidad</th><th class="w-32">Costo unit. (Bs)</th><th class="w-36">Lote</th><th class="w-44">Vence</th><th></th></tr></thead><tbody>
-{% for l in lineas %}<tr><td class="font-bold"><input type="hidden" name="producto_id" value="{{ l.producto_id }}">{{ l.producto.nombre }}<div class="text-xs text-slate-400 font-normal">Stock {{ l.producto.stock }}{% if user.es_administrador %} · costo actual Bs {{ l.producto.costo }}{% endif %}</div></td>
+<table class="tabla" id="lineas" data-margen="1.35"><thead><tr><th>Producto</th><th class="w-24">Cantidad</th><th class="w-32">Costo unit. (Bs)</th><th class="w-36">Precio de venta (Bs)</th><th class="w-32">Lote</th><th class="w-40">Vence</th><th></th></tr></thead><tbody>
+{% for l in lineas %}<tr><td class="font-bold"><input type="hidden" name="producto_id" value="{{ l.producto_id }}">{{ l.producto.nombre }}<div class="text-xs text-slate-400 font-normal">Stock {{ l.producto.stock }}{% if user.es_administrador %} · costo actual Bs {{ l.producto.costo }}{% endif %} · precio actual Bs {{ l.producto.precio }}</div></td>
     <td><input name="cantidad" type="number" min="0" value="{{ l.cantidad }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
     <td><input name="costo" type="number" step="0.01" min="0" value="{{ l.costo }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
+    <td><input name="precio_venta" type="number" step="0.01" min="0" value="{{ l.precio_venta|default_if_none:'' }}" class="campo !py-1" {% if not editable %}readonly{% endif %}>{% if editable %}<button type="button" class="sugerido text-[11px] text-blue-600 hover:underline"></button>{% endif %}</td>
     <td><input name="lote" value="{{ l.lote }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
     <td><input name="vence" type="date" value="{{ l.vence|date:'Y-m-d' }}" class="campo !py-1" {% if not editable %}readonly{% endif %}></td>
     <td>{% if editable %}<button type="button" class="quitar text-slate-300 hover:text-red-500"><i class="fas fa-trash-alt"></i></button>{% endif %}</td></tr>{% endfor %}
 </tbody></table>
+{% if editable %}<p class="text-xs text-slate-500 px-5 py-2">Precio de venta vacío = el producto se queda con su precio. Al escribir el costo se muestra un precio sugerido (costo × 1,35): tócalo para usarlo. El costo nunca cambia por el precio.</p>
+<script>
+(() => {
+    const tabla = document.getElementById('lineas'), margen = Number(tabla.dataset.margen);
+    function sugerir(tr) {
+        const costo = Number(tr.querySelector('[name=costo]').value), boton = tr.querySelector('.sugerido');
+        if (!boton) return;
+        const precio = costo > 0 ? (Math.round(costo * margen * 100) / 100).toFixed(2) : '';
+        boton.dataset.precio = precio;
+        boton.textContent = precio ? `Sugerido: Bs ${precio}` : '';
+        tr.querySelector('[name=precio_venta]').placeholder = precio ? `Sugerido ${precio}` : '';
+    }
+    window.sugerirPrecio = sugerir;  // lo usa el buscador al agregar una fila
+    tabla.querySelectorAll('tbody tr').forEach(sugerir);
+    tabla.addEventListener('input', (e) => { if (e.target.name === 'costo') sugerir(e.target.closest('tr')); });  // solo el costo sugiere
+    tabla.addEventListener('click', (e) => {
+        const b = e.target.closest('.sugerido');
+        if (b && b.dataset.precio) b.closest('td').querySelector('[name=precio_venta]').value = b.dataset.precio;
+    });
+})();
+</script>{% endif %}

@@ -10,7 +10,7 @@ from compras.models import Compra
 from inventario.models import Lote
 from ventas import servicios as caja
 
-from .conftest import momento, vender
+from .conftest import momento, producto, vender
 
 
 # ---- Compras (D-24) ----
@@ -108,3 +108,26 @@ def test_los_montos_van_con_punto_en_los_campos_de_numero(cliente_admin, admin, 
     compra = compras.crear_compra(admin, "", "", [{"producto_id": paracetamol.pk, "cantidad": 2, "costo": "0.70", "lote": "", "vence": ""}])
     assert 'value="0.70"' in cliente_admin.get(f"/compras/{compra.pk}/").content.decode()
     assert 'value="1.00"' in cliente_admin.get(f"/inventario/{paracetamol.pk}/").content.decode()
+
+
+def test_el_precio_de_venta_de_la_compra_cambia_el_precio_y_no_el_costo(cajero, paracetamol):
+    """C-10: el costo sugiere un precio, pero el precio escrito no toca el costo; vacío deja el precio como estaba."""
+    otro = producto_suelto = producto("IBUSEC 600", costo="40", precio="60")
+    compra = compras.crear_compra(cajero, "", "", [
+        {"producto_id": paracetamol.pk, "cantidad": 10, "costo": "0.70", "precio_venta": "90", "lote": "", "vence": ""},
+        {"producto_id": otro.pk, "cantidad": 1, "costo": "46.08", "precio_venta": "", "lote": "", "vence": ""}])
+    compras.recibir(cajero, compra.pk)
+    paracetamol.refresh_from_db()
+    producto_suelto.refresh_from_db()
+    assert (paracetamol.costo, paracetamol.precio) == (Decimal("0.70"), Decimal("90.00"))
+    assert (producto_suelto.costo, producto_suelto.precio) == (Decimal("46.08"), Decimal("60.00"))
+    with pytest.raises(Rechazo, match="precio de venta"):
+        compras.crear_compra(cajero, "", "", [{"producto_id": paracetamol.pk, "cantidad": 1, "costo": "1", "precio_venta": "abc"}])
+
+
+def test_el_formulario_de_compra_guarda_el_precio_de_venta(cliente_cajero, paracetamol):
+    cliente_cajero.post("/compras/nueva/", {"proveedor": "", "factura": "PV-1", "producto_id": [paracetamol.pk], "cantidad": ["2"],
+                                             "costo": ["0.70"], "precio_venta": ["1.20"], "lote": [""], "vence": [""]})
+    linea = Compra.objects.get(factura="PV-1").lineas.get()
+    assert linea.precio_venta == Decimal("1.20") and linea.costo == Decimal("0.70")
+    assert 'value="1.20"' in cliente_cajero.get(f"/compras/{linea.compra_id}/").content.decode()

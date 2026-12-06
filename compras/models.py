@@ -45,6 +45,8 @@ class LineaCompra(models.Model):
     costo = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     lote = models.CharField(max_length=60, blank=True)
     vence = models.DateField(null=True, blank=True)
+    # Precio de venta que se quiere poner al recibir (C-10). Vacío = el producto se queda con su precio.
+    precio_venta = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     class Meta:
         ordering = ["pk"]

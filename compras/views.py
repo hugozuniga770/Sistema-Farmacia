@@ -9,9 +9,10 @@ from .models import Compra, Proveedor
 
 
 def _lineas_del_formulario(post):
-    ids = post.getlist("producto_id")
+    ids, ventas = post.getlist("producto_id"), post.getlist("precio_venta")
     return [{"producto_id": ids[i], "cantidad": post.getlist("cantidad")[i], "costo": post.getlist("costo")[i],
-             "lote": post.getlist("lote")[i], "vence": post.getlist("vence")[i]} for i in range(len(ids))]
+             "lote": post.getlist("lote")[i], "vence": post.getlist("vence")[i], "precio_venta": ventas[i] if i < len(ventas) else ""}
+            for i in range(len(ids))]
 
 
 def lista(request):  # la cajera también carga las facturas de compra (D-24)
@@ -54,4 +55,4 @@ def detalle(request, compra_id):
 def producto_nuevo(request):
     """Desde la compra: crea un producto que no está en el catálogo y lo devuelve para agregarlo a la factura."""
     p = servicios.producto_nuevo(request.user, leer_json(request))
-    return JsonResponse({"producto": {"id": p.pk, "nombre": p.nombre, "stock": p.stock, "servicio": False}})
+    return JsonResponse({"producto": {"id": p.pk, "nombre": p.nombre, "stock": p.stock, "precio": f"{p.precio:.2f}", "servicio": False}})

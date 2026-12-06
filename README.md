@@ -13,6 +13,7 @@
 
 > Redactado con asistencia de Claude (Anthropic).
 
+- Estado al 05/12/2026 (23:00): la compra tiene **precio de venta** por línea; el costo solo lo sugiere (C-10).
 - Estado al 05/12/2026 (22:30): **código temporal** para que la cajera devuelva o anule sin el administrador presente (lo comparte desde su teléfono, sirve una vez), **TICKETS** con los de hoy y búsqueda por producto, **cierre de caja** más visible con ayuda para contar, y la **cajera carga las compras** (C-09).
 - Estado al 01/12/2026 (00:55): en línea en **https://sistema-farmacia-gug1.onrender.com** (espacio de trabajo de Render propio, despertador cada 30 min de 08:00 a 22:30; C-08).
 - Estado al 30/11/2026 (22:30): la **v2.0** pasa el sistema a **Django con servidor**, con la estructura de UPBus y del proyecto de salas (vistas, servicios y reglas), y suma las 47 mejoras aprobadas y los **tres perfiles**: cajero, administrador o gerente, y dueño (C-04 a C-07). El respaldo real se migra en 5,6 s, completo y al centavo. La **v1.1** (HTML) queda en `legado/` como plan B sin internet y abre los respaldos que exporta la v2.0.

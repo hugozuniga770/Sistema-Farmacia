@@ -68,11 +68,11 @@ Al entrar ves los tickets de **hoy** con lo que se llevó cada cliente. Con las 
 ## 3 bis. COMPRAS (cajera y administrador)
 
 1. **Nueva compra:** proveedor y número de factura.
-2. En «Agregar producto» busca cada producto de la factura y escribe **cantidad, costo unitario, lote y vencimiento** tal como salen en la factura.
+2. En «Agregar producto» busca cada producto de la factura y escribe **cantidad, costo unitario, lote y vencimiento** tal como salen en la factura. En **Precio de venta** escribe el precio al que se va a vender; al escribir el costo aparece «Sugerido: Bs …» (costo × 1,35): tócalo si quieres usarlo. Escribir el precio no cambia el costo. Si lo dejas vacío, el producto se queda con su precio.
 3. Si el producto no está en la lista, escribe el nombre como sale en la factura y elige **Crear producto nuevo**: presentación, código y precio son opcionales. Sin precio, al recibir toma el sugerido (costo × 1,35); el administrador puede cambiarlo en INVENTARIO.
 4. **Guardar como pedido** y luego **Recibir mercadería**: sube el stock, actualiza los costos y carga los lotes con vencimiento.
 
-Si la factura trae un descuento general (por ejemplo 3 %), escribe el costo ya con el descuento para que la ganancia salga real. La cajera no puede subir precios de venta al recibir; el administrador sí (casilla «subir el precio al sugerido»).
+Si la factura trae un descuento general (por ejemplo 3 %), escribe el costo ya con el descuento para que la ganancia salga real. La casilla «subir el precio al sugerido» (todo de una vez) es solo del administrador.
 
 ## 4. INICIO (administrador)
 

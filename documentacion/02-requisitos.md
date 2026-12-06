@@ -84,6 +84,7 @@
 | FAR-RF-71 | Si un producto de la factura no está en el catálogo, se crea ahí mismo (nombre, presentación, código, compuesto, precio opcional). Nace sin stock; si no tiene precio, al recibir toma el sugerido (costo × 1,35). No deja crear un nombre que ya existe |
 | FAR-RF-72 | **TICKETS** muestra al entrar los tickets de hoy (hora, número, cliente, productos, pago, total, estado), con flechas y calendario para otro día, y busca en todos los días por número, NIT/CI, cliente o **producto**. Al cajero no le muestra la suma del día |
 | FAR-RF-73 | **Cerrar caja:** botón visible en la caja; antes de cerrar se ven las ventas del turno; ayuda opcional para contar billetes y monedas que suma sola. El administrador ve el último cierre (contado, esperado y si faltó o sobró) en su INICIO |
+| FAR-RF-75 | **Precio de venta en la compra (C-10):** cada línea tiene «Precio de venta». Al escribir el costo se muestra el sugerido (costo × 1,35) y se usa solo si se toca; escribir el precio nunca cambia el costo. Al recibir, el precio escrito pasa al producto; vacío lo deja como estaba |
 | FAR-RF-74 | Los montos en los campos de número usan punto decimal (antes «4,50» dejaba el campo vacío y la compra no se podía recibir) |
 
 ## 2. Requisitos no funcionales

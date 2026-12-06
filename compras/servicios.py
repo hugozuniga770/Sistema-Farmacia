@@ -76,7 +76,12 @@ def _guardar_lineas(compra, lineas):
         costo = bs(dato.get("costo"), None)
         if costo is None or costo < 0:
             raise Rechazo(f"El costo de «{producto.nombre}» no es válido.")
-        nuevas.append(LineaCompra(compra=compra, producto=producto, cantidad=cantidad, costo=costo,
+        precio_venta = None
+        if str(dato.get("precio_venta") or "").strip():
+            precio_venta = bs(dato.get("precio_venta"), None)
+            if precio_venta is None or precio_venta < 0:
+                raise Rechazo(f"El precio de venta de «{producto.nombre}» no es válido.")
+        nuevas.append(LineaCompra(compra=compra, producto=producto, cantidad=cantidad, costo=costo, precio_venta=precio_venta or None,
                                   lote=(dato.get("lote") or "").strip()[:60], vence=_leer_fecha(dato.get("vence"))))
     if not nuevas:
         raise Rechazo("La compra no tiene productos con cantidad.")
@@ -88,7 +93,8 @@ def _guardar_lineas(compra, lineas):
 @transaction.atomic
 def recibir(usuario, compra_id, lineas=None, factura="", actualizar_precio=False, ahora=None):
     """Sube el stock, crea los lotes, actualiza el costo y descuenta «A Comprar» (P-30).
-    La cajera también recibe (D-24), pero solo un administrador decide subir precios de venta."""
+    La cajera también recibe (D-24). El precio de venta escrito en cada línea se aplica (C-10); la casilla de subir todo
+    al sugerido es solo del administrador."""
     verificar_puede_cargar_compras(usuario)
     actualizar_precio = actualizar_precio and getattr(usuario, "es_administrador", False)
     ahora = ahora or tiempo.ahora()
@@ -111,7 +117,12 @@ def recibir(usuario, compra_id, lineas=None, factura="", actualizar_precio=False
             if actualizar_precio:
                 producto.precio = max(producto.precio, inventario.reglas.precio_sugerido(linea.costo))
                 cambios.append("precio")
-        if producto.precio <= 0 and linea.costo > 0:  # producto sin precio (p. ej. recién creado): el sugerido, costo × 1,35
+        if linea.precio_venta and linea.precio_venta > 0:  # el precio de venta escrito en la compra manda (C-10); el costo no cambia
+            if linea.precio_venta != producto.precio:
+                producto.precio = linea.precio_venta
+                if "precio" not in cambios:
+                    cambios.append("precio")
+        elif producto.precio <= 0 and linea.costo > 0:  # producto sin precio (p. ej. recién creado): el sugerido, costo × 1,35
             producto.precio = inventario.reglas.precio_sugerido(linea.costo)
             if "precio" not in cambios:
                 cambios.append("precio")
